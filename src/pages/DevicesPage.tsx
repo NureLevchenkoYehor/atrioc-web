@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
+import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet'
 import { Box, Button, TextField, Typography, Paper, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, CircularProgress, Stack, Chip } from '@mui/material'
 import { getDevices, deleteDevice, type DeviceResponseDto, type GetDevicesQuery, type DeviceStatus } from '../api/devices'
 import { getDeviceModels } from '../api/deviceModels'
@@ -19,12 +19,31 @@ const STATUS_LABELS: Record<DeviceStatus, string> = {
   decommissioned: 'Decommissioned',
 }
 
+type FocusRequest = {
+  center: [number, number]
+  zoom: number
+}
+
+function MapFocusController({ request }: { request: FocusRequest | null }) {
+  const map = useMap()
+
+  useEffect(() => {
+    if (!request) return
+    map.closePopup()
+    map.setView(request.center, request.zoom, { animate: true })
+  }, [map, request])
+
+  return null
+}
+
 export function DevicesPage() {
   const queryClient = useQueryClient()
   const [serialInput, setSerialInput] = useState('')
   const [nameInput, setNameInput] = useState('')
   const [modal, setModal] = useState<ModalState>({ mode: 'closed' })
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null)
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
+  const mapSectionRef = useRef<HTMLDivElement | null>(null)
 
   const [query, setQuery] = useState<GetDevicesQuery>({ take: 10, skip: 0, sortBy: 'modelName', sortOrder: 'asc' })
 
@@ -69,12 +88,20 @@ export function DevicesPage() {
 
   function handleNextPage() { setQuery(prev => ({ ...prev, skip: (prev.skip ?? 0) + (prev.take ?? 10) })) }
   function handlePrevPage() { setQuery(prev => ({ ...prev, skip: Math.max(0, (prev.skip ?? 0) - (prev.take ?? 10)) })) }
+  function handleFocusDevice(device: DeviceResponseDto) {
+    const coordinates = device.location?.coordinates
+    if (!coordinates) return
+
+    setSelectedDeviceId(device.id)
+    setFocusRequest({
+      center: [coordinates.latitude, coordinates.longitude],
+      zoom: 15,
+    })
+    mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   const visibleDevices = data?.data ?? []
-  const selectedDevice = visibleDevices.find(device => device.id === selectedDeviceId) ?? null
-  const mapCenter = selectedDevice?.location?.coordinates
-    ? [selectedDevice.location.coordinates.latitude, selectedDevice.location.coordinates.longitude] as [number, number]
-    : [49.4444, 32.0598] as [number, number]
+  const defaultMapCenter: [number, number] = [49.4444, 32.0598]
 
   const totalPages = Math.ceil((data?.meta.total ?? 0) / (query.take ?? 10)) || 1
   const currentPage = Math.floor((query.skip ?? 0) / (query.take ?? 10)) + 1
@@ -83,85 +110,85 @@ export function DevicesPage() {
   if (isError) return <Box sx={{ p: 4, color: 'error.main' }}>Failed to load devices</Box>
 
   return (
-    <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', lg: '1.15fr 0.85fr' }, p: 3 }}>
-      <Box>
-        <Typography variant="h4" gutterBottom>Devices</Typography>
-        <Box sx={{ p: 2, mb: 3, bgcolor: 'white', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
-          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap sx={{ alignItems: 'center' }}>
-            <TextField size="small" label="Serial number" value={serialInput} onChange={(e) => { setSerialInput(e.target.value); setQuery(prev => ({ ...prev, skip: 0 })) }} sx={{ minWidth: 220, flexGrow: 1 }} />
-            <TextField size="small" label="Name" value={nameInput} onChange={(e) => { setNameInput(e.target.value); setQuery(prev => ({ ...prev, skip: 0 })) }} sx={{ minWidth: 220, flexGrow: 1 }} />
-            <TextField select size="small" label="Model" value={query.modelId ?? ''} onChange={e => updateFilter({ modelId: e.target.value || undefined })} sx={{ minWidth: 150 }}>
-              <MenuItem value="">All models</MenuItem>
-              {modelsData?.data.map(model => <MenuItem key={model.id} value={model.id}>{model.name}</MenuItem>)}
-            </TextField>
-            <TextField select size="small" label="Status" value={query.status ?? ''} onChange={e => updateFilter({ status: (e.target.value as DeviceStatus) || undefined })} sx={{ minWidth: 150 }}>
-              <MenuItem value="">All statuses</MenuItem>
-              {Object.entries(STATUS_LABELS).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
-            </TextField>
-            <TextField select size="small" label="Activity" value={query.active ?? ''} onChange={e => updateFilter({ active: (e.target.value as 'true' | 'false') || undefined })} sx={{ minWidth: 120 }}>
-              <MenuItem value="">All</MenuItem>
-              <MenuItem value="true">Online</MenuItem>
-              <MenuItem value="false">Offline</MenuItem>
-            </TextField>
-            <Button variant="contained" onClick={() => setModal({ mode: 'create' })} sx={{ ml: 'auto' }}>+ Add</Button>
-          </Stack>
-          {isFetching && <Typography variant="caption" color="primary" sx={{ display: 'block', mt: 1 }}>Updating data...</Typography>}
-        </Box>
-
-        {visibleDevices.length === 0 ? (
-          <Typography>No devices found</Typography>
-        ) : (
-          <TableContainer component={Paper} variant="outlined">
-            <Table size="small">
-              <TableHead>
-                <TableRow sx={{ backgroundColor: '#f5f5f5' }}>
-                  <TableCell onClick={() => handleSort('modelName')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Model {query.sortBy === 'modelName' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
-                  <TableCell onClick={() => handleSort('serialNumber')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Serial {query.sortBy === 'serialNumber' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
-                  <TableCell onClick={() => handleSort('customName')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Name {query.sortBy === 'customName' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Status</TableCell>
-                  <TableCell onClick={() => handleSort('batteryLevel')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Battery {query.sortBy === 'batteryLevel' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Activity</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', width: 160 }}>Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {visibleDevices.map(device => (
-                  <TableRow key={device.id} hover selected={device.id === selectedDeviceId} onClick={() => setSelectedDeviceId(device.id)} sx={{ cursor: 'pointer' }}>
-                    <TableCell>{modelsMap[device.modelId] || '—'}</TableCell>
-                    <TableCell sx={{ fontFamily: 'monospace' }}>{device.serialNumber}</TableCell>
-                    <TableCell>{device.customName ?? '—'}</TableCell>
-                    <TableCell><Chip label={STATUS_LABELS[device.status]} size="small" variant="outlined" /></TableCell>
-                    <TableCell sx={{ color: device.batteryLevel !== null && device.batteryLevel < 20 ? 'error.main' : 'inherit' }}>{device.batteryLevel !== null ? `${device.batteryLevel}%` : '—'}</TableCell>
-                    <TableCell><Chip label={device.isActive ? 'Online' : 'Offline'} color={device.isActive ? 'success' : 'default'} size="small" /></TableCell>
-                    <TableCell onClick={e => e.stopPropagation()}>
-                      <Stack direction="row" spacing={1}>
-                        <Button size="small" variant="outlined" onClick={() => setModal({ mode: 'edit', device })}>Edit</Button>
-                        <Button size="small" variant="outlined" color="error" onClick={() => { if (confirm('Archive this device?')) deleteMutation.mutate(device.id) }}>Delete</Button>
-                      </Stack>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-
-        {(data?.meta.total ?? 0) > 0 && (
-          <Stack direction="row" spacing={2} sx={{ mt: 3, alignItems: 'center' }}>
-            <Button variant="text" onClick={handlePrevPage} disabled={currentPage === 1}>← Back</Button>
-            <Typography variant="body2">Page {currentPage} of {totalPages} (Total: {data?.meta.total})</Typography>
-            <Button variant="text" onClick={handleNextPage} disabled={currentPage >= totalPages}>Next →</Button>
-          </Stack>
-        )}
+    <Box sx={{ p: 3 }}>
+      <Typography variant="h4" gutterBottom>Devices</Typography>
+      <Box sx={{ p: 2, mb: 3, bgcolor: 'white', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+        <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap sx={{ alignItems: 'center' }}>
+          <TextField size="small" label="Serial number" value={serialInput} onChange={(e) => { setSerialInput(e.target.value); setQuery(prev => ({ ...prev, skip: 0 })) }} sx={{ minWidth: 220, flexGrow: 1 }} />
+          <TextField size="small" label="Name" value={nameInput} onChange={(e) => { setNameInput(e.target.value); setQuery(prev => ({ ...prev, skip: 0 })) }} sx={{ minWidth: 220, flexGrow: 1 }} />
+          <TextField select size="small" label="Model" value={query.modelId ?? ''} onChange={e => updateFilter({ modelId: e.target.value || undefined })} sx={{ minWidth: 150 }}>
+            <MenuItem value="">All models</MenuItem>
+            {modelsData?.data.map(model => <MenuItem key={model.id} value={model.id}>{model.name}</MenuItem>)}
+          </TextField>
+          <TextField select size="small" label="Status" value={query.status ?? ''} onChange={e => updateFilter({ status: (e.target.value as DeviceStatus) || undefined })} sx={{ minWidth: 150 }}>
+            <MenuItem value="">All statuses</MenuItem>
+            {Object.entries(STATUS_LABELS).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+          </TextField>
+          <TextField select size="small" label="Activity" value={query.active ?? ''} onChange={e => updateFilter({ active: (e.target.value as 'true' | 'false') || undefined })} sx={{ minWidth: 120 }}>
+            <MenuItem value="">All</MenuItem>
+            <MenuItem value="true">Online</MenuItem>
+            <MenuItem value="false">Offline</MenuItem>
+          </TextField>
+          <Button variant="contained" onClick={() => setModal({ mode: 'create' })} sx={{ ml: 'auto' }}>+ Add</Button>
+        </Stack>
+        {isFetching && <Typography variant="caption" color="primary" sx={{ display: 'block', mt: 1 }}>Updating data...</Typography>}
       </Box>
 
-      <Paper variant="outlined" sx={{ minHeight: 620, overflow: 'hidden' }}>
+      {visibleDevices.length === 0 ? (
+        <Typography>No devices found</Typography>
+      ) : (
+        <TableContainer component={Paper} variant="outlined">
+          <Table size="small">
+            <TableHead>
+              <TableRow sx={{ backgroundColor: '#f5f5f5' }}>
+                <TableCell onClick={() => handleSort('modelName')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Model {query.sortBy === 'modelName' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
+                <TableCell onClick={() => handleSort('serialNumber')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Serial {query.sortBy === 'serialNumber' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
+                <TableCell onClick={() => handleSort('customName')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Name {query.sortBy === 'customName' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }}>Status</TableCell>
+                <TableCell onClick={() => handleSort('batteryLevel')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Battery {query.sortBy === 'batteryLevel' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }}>Activity</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', width: 160 }}>Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {visibleDevices.map(device => (
+                <TableRow key={device.id} hover selected={device.id === selectedDeviceId} onClick={() => setSelectedDeviceId(device.id)} sx={{ cursor: 'pointer' }}>
+                  <TableCell>{modelsMap[device.modelId] || '—'}</TableCell>
+                  <TableCell sx={{ fontFamily: 'monospace' }}>{device.serialNumber}</TableCell>
+                  <TableCell>{device.customName ?? '—'}</TableCell>
+                  <TableCell><Chip label={STATUS_LABELS[device.status]} size="small" variant="outlined" /></TableCell>
+                  <TableCell sx={{ color: device.batteryLevel !== null && device.batteryLevel < 20 ? 'error.main' : 'inherit' }}>{device.batteryLevel !== null ? `${device.batteryLevel}%` : '—'}</TableCell>
+                  <TableCell><Chip label={device.isActive ? 'Online' : 'Offline'} color={device.isActive ? 'success' : 'default'} size="small" /></TableCell>
+                  <TableCell onClick={e => e.stopPropagation()}>
+                    <Stack direction="row" spacing={1}>
+                      <Button size="small" variant="outlined" disabled={!device.location} onClick={() => handleFocusDevice(device)}>Focus</Button>
+                      <Button size="small" variant="outlined" onClick={() => setModal({ mode: 'edit', device })}>Edit</Button>
+                      <Button size="small" variant="outlined" color="error" onClick={() => { if (confirm('Archive this device?')) deleteMutation.mutate(device.id) }}>Delete</Button>
+                    </Stack>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+
+      {(data?.meta.total ?? 0) > 0 && (
+        <Stack direction="row" spacing={2} sx={{ mt: 3, alignItems: 'center' }}>
+          <Button variant="text" onClick={handlePrevPage} disabled={currentPage === 1}>← Back</Button>
+          <Typography variant="body2">Page {currentPage} of {totalPages} (Total: {data?.meta.total})</Typography>
+          <Button variant="text" onClick={handleNextPage} disabled={currentPage >= totalPages}>Next →</Button>
+        </Stack>
+      )}
+
+      <Paper ref={mapSectionRef} variant="outlined" sx={{ mt: 3, overflow: 'hidden' }}>
         <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
           <Typography variant="h6">Device map</Typography>
-          <Typography variant="body2" color="text.secondary">Clicking a pin syncs with the table row.</Typography>
+          <Typography variant="body2" color="text.secondary">Use Focus in the table to center the map on a device pin.</Typography>
         </Box>
-        <Box sx={{ height: 560 }}>
-          <MapContainer center={mapCenter} zoom={selectedDevice ? 15 : 11} style={{ height: '100%', width: '100%' }}>
+        <Box sx={{ height: 420 }}>
+          <MapContainer center={defaultMapCenter} zoom={11} style={{ height: '100%', width: '100%' }}>
+            <MapFocusController request={focusRequest} />
             <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
             {visibleDevices
               .filter(device => device.location)
