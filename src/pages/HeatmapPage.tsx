@@ -5,7 +5,7 @@ import { useDebounce } from 'use-debounce'
 import { Box, Typography, Paper, CircularProgress, Stack, Alert, TextField, Slider } from '@mui/material'
 import 'leaflet/dist/leaflet.css'
 import { HeatmapLayer } from '../components/HeatmapLayer'
-import { getMeasurements } from '../api/measurements'
+import { getAcousticMeasurementZones } from '../api/measurements'
 import type { Map as LeafletMap } from 'leaflet'
 
 type ViewportBounds = {
@@ -14,6 +14,8 @@ type ViewportBounds = {
   minLatitude: number
   maxLatitude: number
 }
+
+const HEATMAP_ZONE_RESOLUTION = 9
 
 function getViewportFromMap(map: LeafletMap) {
   const bounds = map.getBounds()
@@ -35,8 +37,10 @@ function MapController({ onBoundsChange }: { onBoundsChange: (bounds: ViewportBo
 
     handleMoveEnd()
     map.on('moveend', handleMoveEnd)
+    map.on('zoomend', handleMoveEnd)
     return () => {
       map.off('moveend', handleMoveEnd)
+      map.off('zoomend', handleMoveEnd)
     }
   }, [map, onBoundsChange])
 
@@ -79,28 +83,20 @@ export function HeatmapPage() {
   }, [])
 
   const { data, isFetching, isError } = useQuery({
-    queryKey: ['measurements', viewport?.minLongitude, viewport?.maxLongitude, viewport?.minLatitude, viewport?.maxLatitude, fromISO, toISO],
-    queryFn: () => getMeasurements({
-      minLongitude: viewport!.minLongitude,
-      maxLongitude: viewport!.maxLongitude,
-      minLatitude: viewport!.minLatitude,
-      maxLatitude: viewport!.maxLatitude,
+    queryKey: ['acousticMeasurementZones', viewport?.minLongitude, viewport?.maxLongitude, viewport?.minLatitude, viewport?.maxLatitude, fromISO, toISO, HEATMAP_ZONE_RESOLUTION],
+    queryFn: () => getAcousticMeasurementZones({
+      minLng: viewport!.minLongitude,
+      maxLng: viewport!.maxLongitude,
+      minLat: viewport!.minLatitude,
+      maxLat: viewport!.maxLatitude,
       from: fromISO,
       to: toISO,
-      take: 2000,
+      resolution: HEATMAP_ZONE_RESOLUTION,
     }),
     enabled: !!viewport,
     staleTime: 60000,
     placeholderData: keepPreviousData,
   })
-
-  const points = useMemo(() => {
-    if (!data?.data) return []
-    return data.data.map(measurement => {
-      const intensity = Math.min(measurement.avgDba / 120, 1)
-      return [measurement.location.coordinates.latitude, measurement.location.coordinates.longitude, intensity] as [number, number, number]
-    })
-  }, [data])
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 100px)' }}>
@@ -115,7 +111,7 @@ export function HeatmapPage() {
         <MapContainer center={[49.4444, 32.0598]} zoom={13} style={{ height: '100%', width: '100%' }}>
           <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
           <MapController onBoundsChange={handleBoundsChange} />
-          <HeatmapLayer points={points} />
+          <HeatmapLayer zones={data} />
         </MapContainer>
 
         <Paper elevation={4} sx={{ position: 'absolute', top: 20, right: 20, backgroundColor: 'rgba(255, 255, 255, 0.95)', p: 2, borderRadius: 2, zIndex: 1000, width: 280 }}>
@@ -127,13 +123,13 @@ export function HeatmapPage() {
           </Box>
         </Paper>
 
-        {data && (
+        {data && data.meta.zoneCount > 0 && (
           <Paper elevation={4} sx={{ position: 'absolute', bottom: 20, left: 20, backgroundColor: 'rgba(255, 255, 255, 0.95)', p: 2, borderRadius: 2, zIndex: 1000, minWidth: 200 }}>
             <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>Дані у цій зоні:</Typography>
-            <Typography variant="body2" color="primary" sx={{ mb: 0.5, fontWeight: 'medium' }}>Унікальних пристроїв: {data.stats?.uniqueDevices ?? 0}</Typography>
-            <Typography variant="body2">Всього вимірів: {data.meta.total}</Typography>
-            <Typography variant="body2">Макс. шум: {data.stats?.maxDba ? `${data.stats.maxDba} дБ` : '—'}</Typography>
-            <Typography variant="body2">Серед. шум: {data.stats?.avgDba ? `${Math.round(data.stats.avgDba)} дБ` : '—'}</Typography>
+            <Typography variant="body2" color="primary" sx={{ mb: 0.5, fontWeight: 'medium' }}>Зон: {data.meta.zoneCount}</Typography>
+            <Typography variant="body2">Роздільна здатність: {data.meta.resolution}</Typography>
+            <Typography variant="body2">Макс. шум: {data.features.length ? `${Math.max(...data.features.map(feature => feature.properties.maxDba)).toFixed(1)} дБ` : '—'}</Typography>
+            <Typography variant="body2">Серед. шум: {data.features.length ? `${(data.features.reduce((sum, feature) => sum + feature.properties.avgDba, 0) / data.features.length).toFixed(1)} дБ` : '—'}</Typography>
           </Paper>
         )}
       </Paper>

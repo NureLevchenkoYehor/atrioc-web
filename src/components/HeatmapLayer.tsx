@@ -1,31 +1,45 @@
 import { useEffect, useRef } from 'react'
 import { useMap } from 'react-leaflet'
 import L from 'leaflet'
-import 'leaflet.heat'
+import type { AcousticMeasurementZonesResponse, AcousticMeasurementZoneFeature } from '../api/measurements'
+import { dbaToColor } from '../utils/colorScale'
 
 type Props = {
-  points: Array<[number, number, number]>
+  zones?: AcousticMeasurementZonesResponse | null
 }
 
-export function HeatmapLayer({ points }: Props) {
+const ZONES_PANE = 'acoustic-zones-pane'
+
+function getFeatureStyle(feature: AcousticMeasurementZoneFeature): L.PathOptions {
+  const avgDba = feature.properties?.avgDba ?? 0
+
+  return {
+    fillColor: dbaToColor(avgDba),
+    fillOpacity: 0.6,
+    color: 'transparent',
+    opacity: 0,
+    weight: 0,
+    stroke: false,
+  }
+}
+
+export function HeatmapLayer({ zones }: Props) {
   const map = useMap()
-  const layerRef = useRef<L.HeatLayer | null>(null)
+  const layerRef = useRef<L.GeoJSON | null>(null)
   const isDisposedRef = useRef(false)
 
   useEffect(() => {
     isDisposedRef.current = false
-    const layer = L.heatLayer([], {
-      radius: 25,
-      blur: 15,
-      maxZoom: 17,
-      max: 1,
-      gradient: {
-        0.4: 'blue',
-        0.6: 'cyan',
-        0.7: 'lime',
-        0.8: 'yellow',
-        1: 'red',
-      },
+
+    const pane = map.getPane(ZONES_PANE) ?? map.createPane(ZONES_PANE)
+    pane.style.zIndex = '420'
+    pane.style.pointerEvents = 'none'
+    pane.style.filter = 'blur(1.2px)'
+    pane.style.mixBlendMode = 'multiply'
+
+    const layer = L.geoJSON(undefined, {
+      style: (feature: unknown) => getFeatureStyle(feature as AcousticMeasurementZoneFeature),
+      pane: ZONES_PANE,
     }).addTo(map)
 
     layerRef.current = layer
@@ -37,14 +51,7 @@ export function HeatmapLayer({ points }: Props) {
         return
       }
 
-      const internalLayer = layerRef.current as L.HeatLayer & { _frame?: number | null }
-
-      if (internalLayer._frame !== undefined && internalLayer._frame !== null) {
-        L.Util.cancelAnimFrame(internalLayer._frame)
-        internalLayer._frame = null
-      }
-
-      layerRef.current.setLatLngs([])
+      layerRef.current.clearLayers()
 
       if (map.hasLayer(layerRef.current)) {
         map.removeLayer(layerRef.current)
@@ -59,9 +66,12 @@ export function HeatmapLayer({ points }: Props) {
       return
     }
 
-    const normalizedPoints = points.map(([lat, lng, intensity]) => [lat, lng, Math.max(0, Math.min(intensity, 1))] as [number, number, number])
-    layerRef.current.setLatLngs(normalizedPoints)
-  }, [points])
+    layerRef.current.clearLayers()
+
+    if (zones?.features?.length) {
+      layerRef.current.addData(zones as never)
+    }
+  }, [zones])
 
   return null
 }

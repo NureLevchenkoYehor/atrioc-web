@@ -14,6 +14,38 @@ export type GetAcousticMeasurementsQuery = {
   skip?: number
 }
 
+export type AcousticMeasurementZoneProperties = {
+  avgDba: number
+  maxDba: number
+  measurementCount: number
+}
+
+export type AcousticMeasurementZoneFeature = {
+  type: 'Feature'
+  geometry: {
+    type: 'Polygon'
+    coordinates: number[][][]
+  }
+  properties: AcousticMeasurementZoneProperties
+}
+
+export type AcousticMeasurementZonesResponse = {
+  type: 'FeatureCollection'
+  features: AcousticMeasurementZoneFeature[]
+  meta: {
+    bbox: {
+      minLng: number
+      minLat: number
+      maxLng: number
+      maxLat: number
+    }
+    from: string
+    to: string
+    resolution: number
+    zoneCount: number
+  }
+}
+
 export type AcousticMeasurementResponseDto = {
   id: string
   deviceId: string
@@ -53,4 +85,30 @@ export function getMeasurements(query: GetAcousticMeasurementsQuery): Promise<Ac
 
   const qs = params.toString()
   return api.get(`/acoustic-measurements${qs ? `?${qs}` : ''}`)
+}
+
+export type GetAcousticMeasurementZonesQuery = {
+  minLng: number
+  minLat: number
+  maxLng: number
+  maxLat: number
+  from: string
+  to: string
+  resolution?: number
+}
+
+export function getAcousticMeasurementZones(query: GetAcousticMeasurementZonesQuery): Promise<AcousticMeasurementZonesResponse> {
+  const params = new URLSearchParams()
+  params.set('minLng', String(query.minLng))
+  params.set('minLat', String(query.minLat))
+  params.set('maxLng', String(query.maxLng))
+  params.set('maxLat', String(query.maxLat))
+  params.set('from', query.from)
+  params.set('to', query.to)
+  if (query.resolution !== undefined) {
+    params.set('resolution', String(query.resolution))
+  }
+
+  const qs = params.toString()
+  return api.get(`/acoustic-measurements/zones${qs ? `?${qs}` : ''}`)
 }
