@@ -128,7 +128,7 @@ export function DeviceModelsPage() {
               This model is used by {deleteTarget.deviceCount} devices. Deleting the model will trigger cascade deletion of related records. Are you sure you want to continue?
             </Typography>
           ) : (
-            <Typography>Delete (or archive) this model?</Typography>
+            <Typography>Delete this model?</Typography>
           )}
         </DialogContent>
         <DialogActions>

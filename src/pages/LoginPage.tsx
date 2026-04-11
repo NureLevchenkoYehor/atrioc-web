@@ -21,7 +21,7 @@ export function LoginPage() {
     setError(null)
 
     try {
-      await auth.login(login, password)
+      await auth.login(login.trim(), password.trim())
       navigate(from, { replace: true })
     } catch (error) {
       setError(formatErrorMessage(error, 'Unable to sign in. Please try again.'))

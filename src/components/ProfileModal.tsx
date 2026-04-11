@@ -67,13 +67,20 @@ export function ProfileModal({ mode, profile, onClose }: Props) {
     setError(null)
     setFieldErrors({})
 
+    const trimmedLogin = form.login.trim()
+    const trimmedPassword = form.password.trim()
+    const trimmedName = form.name.trim()
+    const trimmedSurname = form.surname.trim()
+    const trimmedEmail = form.email.trim()
+    const trimmedPhone = form.phone.trim()
+
     if (mode === 'create') {
-      if (!form.login || !form.password) {
+      if (!trimmedLogin || !trimmedPassword) {
         const nextErrors: FieldErrorMap = {}
-        if (!form.login) {
+        if (!trimmedLogin) {
           nextErrors.login = 'Login is required'
         }
-        if (!form.password) {
+        if (!trimmedPassword) {
           nextErrors.password = 'Password is required'
         }
         setFieldErrors(nextErrors)
@@ -81,21 +88,21 @@ export function ProfileModal({ mode, profile, onClose }: Props) {
         return
       }
       createMutation.mutate({
-        login: form.login,
-        password: form.password,
-        name: form.name || undefined,
-        surname: form.surname || undefined,
-        email: form.email || undefined,
-        phone: form.phone || undefined,
+        login: trimmedLogin,
+        password: trimmedPassword,
+        name: trimmedName || undefined,
+        surname: trimmedSurname || undefined,
+        email: trimmedEmail || undefined,
+        phone: trimmedPhone || undefined,
       })
       return
     }
 
     updateMutation.mutate({
-      name: form.name || undefined,
-      surname: form.surname || undefined,
-      email: form.email || undefined,
-      phone: form.phone || undefined,
+      name: trimmedName || undefined,
+      surname: trimmedSurname || undefined,
+      email: trimmedEmail || undefined,
+      phone: trimmedPhone || undefined,
     })
   }
 

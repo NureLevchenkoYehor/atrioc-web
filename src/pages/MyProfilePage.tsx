@@ -135,11 +135,16 @@ export function MyProfilePage() {
     setSuccessMessage(null)
     setFieldErrors({})
 
+    const trimmedName = currentForm.name.trim()
+    const trimmedSurname = currentForm.surname.trim()
+    const trimmedEmail = currentForm.email.trim()
+    const trimmedPhone = currentForm.phone.trim()
+
     updateMutation.mutate({
-      name: currentForm.name || undefined,
-      surname: currentForm.surname || undefined,
-      email: currentForm.email || undefined,
-      phone: currentForm.phone || undefined,
+      name: trimmedName || undefined,
+      surname: trimmedSurname || undefined,
+      email: trimmedEmail || undefined,
+      phone: trimmedPhone || undefined,
     })
   }
 
