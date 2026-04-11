@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material'
 import { useAuth } from '../auth/useAuth'
+import { formatErrorMessage } from '../utils/errorFormatter'
 
 export function LoginPage() {
   const auth = useAuth()
@@ -22,8 +23,8 @@ export function LoginPage() {
     try {
       await auth.login(login, password)
       navigate(from, { replace: true })
-    } catch {
-      setError('Invalid credentials or server error')
+    } catch (error) {
+      setError(formatErrorMessage(error, 'Unable to sign in. Please try again.'))
     } finally {
       setIsSubmitting(false)
     }

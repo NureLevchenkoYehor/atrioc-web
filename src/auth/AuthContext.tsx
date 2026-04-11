@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api } from '../api/client'
+import { api, UNAUTHORIZED_EVENT } from '../api/client'
 import { login as loginRequest } from '../api/auth'
 import { AuthContext, type AuthContextValue } from './auth-context'
 
@@ -9,6 +9,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     api.setToken(token)
   }, [token])
+
+  useEffect(() => {
+    const handleUnauthorized = () => setToken(null)
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+    return () => {
+      window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+    }
+  }, [])
 
   const value = useMemo<AuthContextValue>(() => ({
     token,

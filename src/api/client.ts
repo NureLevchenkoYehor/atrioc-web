@@ -2,6 +2,9 @@ import { ApiError, type ApiErrorBody } from './common'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 const TOKEN_STORAGE_KEY = 'atrioc.accessToken'
+const REQUEST_TIMEOUT_MS = 15000
+
+export const UNAUTHORIZED_EVENT = 'atrioc:unauthorized'
 
 function getToken() {
   return localStorage.getItem(TOKEN_STORAGE_KEY)
@@ -26,10 +29,20 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.set('Authorization', `Bearer ${token}`)
   }
 
-  const response = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers,
-  })
+  let response: Response
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      headers,
+      signal: options.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new ApiError(0, { code: 'NETWORK_TIMEOUT', message: 'Request timed out' })
+    }
+
+    throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Network error' })
+  }
 
   if (!response.ok) {
     let body: ApiErrorBody | undefined
@@ -38,6 +51,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     } catch {
       body = undefined
     }
+
+    if (response.status === 401 || response.status === 403) {
+      setToken(null)
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    }
+
     throw new ApiError(response.status, body)
   }
 
@@ -45,7 +64,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     return undefined as T
   }
 
-  return response.json() as Promise<T>
+  try {
+    return await response.json() as T
+  } catch {
+    throw new ApiError(response.status, {
+      code: 'INVALID_RESPONSE',
+      message: 'Server returned invalid JSON',
+    })
+  }
 }
 
 export const api = {

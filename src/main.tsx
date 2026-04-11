@@ -1,13 +1,35 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
 import { App } from './App'
 import { AuthProvider } from './auth/AuthContext'
+import { isRetriableError } from './utils/errorFormatter'
 import './index.css'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error) => {
+      console.error('Query failed:', error)
+    },
+  }),
+  mutationCache: new MutationCache({
+    onError: (error) => {
+      console.error('Mutation failed:', error)
+    },
+  }),
+  defaultOptions: {
+    queries: {
+      retry: (failureCount, error) => failureCount < 3 && isRetriableError(error),
+      retryDelay: attemptIndex => Math.min(1000 * 2 ** attemptIndex, 30000),
+    },
+    mutations: {
+      retry: (failureCount, error) => failureCount < 1 && isRetriableError(error),
+      retryDelay: attemptIndex => Math.min(1000 * 2 ** attemptIndex, 5000),
+    },
+  },
+})
 const theme = createTheme({
   palette: {
     mode: 'light',

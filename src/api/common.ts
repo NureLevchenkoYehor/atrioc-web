@@ -13,7 +13,7 @@ export type ApiErrorBody = {
   code: string
   message: string
   details?: Array<{
-    path?: string[]
+    path?: string[] | string
     message: string
     code?: string
   }>

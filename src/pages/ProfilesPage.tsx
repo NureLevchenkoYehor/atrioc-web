@@ -47,7 +47,7 @@ export function ProfilesPage() {
   function handlePrevPage() { setQuery(prev => ({ ...prev, skip: Math.max(0, (prev.skip ?? 0) - (prev.take ?? 10)) })) }
 
   function handleDelete(id: string) {
-    if (confirm('Архівувати профіль?')) {
+    if (confirm('Archive profile?')) {
       deleteMutation.mutate(id)
     }
   }
@@ -56,30 +56,30 @@ export function ProfilesPage() {
   const totalPages = Math.ceil((data?.meta.total ?? 0) / (query.take ?? 10)) || 1
 
   if (isLoading) return <Box sx={{ p: 4 }}><CircularProgress /></Box>
-  if (isError) return <Box sx={{ p: 4, color: 'error.main' }}>Не вдалось завантажити профілі</Box>
+  if (isError) return <Box sx={{ p: 4, color: 'error.main' }}>Failed to load profiles</Box>
 
   return (
     <Box sx={{ p: 3 }}>
-      <Typography variant="h4" gutterBottom>Профілі</Typography>
+      <Typography variant="h4" gutterBottom>Profiles</Typography>
       <Stack direction="row" spacing={2} sx={{ mb: 3, alignItems: 'center' }}>
-        <TextField size="small" variant="outlined" value={searchInput} placeholder="Пошук за ім'ям або логіном..." onChange={handleSearch} sx={{ width: 300 }} />
-        <Button variant="contained" onClick={() => setModal({ mode: 'create' })}>Створити профіль</Button>
+        <TextField size="small" variant="outlined" value={searchInput} placeholder="Search by name or login..." onChange={handleSearch} sx={{ width: 300 }} />
+        <Button variant="contained" onClick={() => setModal({ mode: 'create' })}>Create profile</Button>
         {isFetching && <CircularProgress size={24} />}
       </Stack>
 
       {data?.data.length === 0 ? (
-        <Typography>Нічого не знайдено</Typography>
+        <Typography>Nothing found</Typography>
       ) : (
         <TableContainer component={Paper} variant="outlined">
           <Table>
             <TableHead>
               <TableRow sx={{ backgroundColor: '#f5f5f5' }}>
-                <TableCell onClick={() => handleSort('login')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Логін {query.sortBy === 'login' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
-                <TableCell onClick={() => handleSort('name')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Ім'я {query.sortBy === 'name' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }}>Прізвище</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }}>Пошта</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }}>Телефон</TableCell>
-                <TableCell sx={{ fontWeight: 'bold', width: 200 }}>Дії</TableCell>
+                <TableCell onClick={() => handleSort('login')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Login {query.sortBy === 'login' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
+                <TableCell onClick={() => handleSort('name')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Name {query.sortBy === 'name' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }}>Surname</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }}>Email</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }}>Phone</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', width: 200 }}>Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -92,8 +92,8 @@ export function ProfilesPage() {
                   <TableCell>{profile.phone ?? '—'}</TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={1}>
-                      <Button size="small" variant="outlined" onClick={() => setModal({ mode: 'edit', profile })}>Ред.</Button>
-                      <Button size="small" variant="outlined" color="error" onClick={() => handleDelete(profile.id)}>Вид.</Button>
+                      <Button size="small" variant="outlined" onClick={() => setModal({ mode: 'edit', profile })}>Edit</Button>
+                      <Button size="small" variant="outlined" color="error" onClick={() => handleDelete(profile.id)}>Delete</Button>
                     </Stack>
                   </TableCell>
                 </TableRow>
@@ -105,9 +105,9 @@ export function ProfilesPage() {
 
       {(data?.meta.total ?? 0) > 0 && (
         <Stack direction="row" spacing={2} sx={{ mt: 3, alignItems: 'center' }}>
-          <Button variant="text" onClick={handlePrevPage} disabled={currentPage === 1}>← Назад</Button>
-          <Typography variant="body2">Всього: {data?.meta.total} — сторінка {currentPage} з {totalPages}</Typography>
-          <Button variant="text" onClick={handleNextPage} disabled={currentPage >= totalPages}>Вперед →</Button>
+          <Button variant="text" onClick={handlePrevPage} disabled={currentPage === 1}>← Back</Button>
+          <Typography variant="body2">Total: {data?.meta.total} - page {currentPage} of {totalPages}</Typography>
+          <Button variant="text" onClick={handleNextPage} disabled={currentPage >= totalPages}>Next →</Button>
         </Stack>
       )}
 

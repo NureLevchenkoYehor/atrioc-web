@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Box } from '@mui/material'
 import { createDeviceModel, updateDeviceModel, type DeviceModel, type CreateDeviceModelBody, type UpdateDeviceModelBody } from '../api/deviceModels'
+import { extractFieldErrors, formatErrorMessage, type FieldErrorMap } from '../utils/errorFormatter'
 
 type Props = {
   mode: 'create' | 'edit'
@@ -10,9 +11,11 @@ type Props = {
 }
 
 export function DeviceModelModal({ mode, deviceModel, onClose }: Props) {
+  const deviceModelFieldNames = ['name']
   const queryClient = useQueryClient()
   const [name, setName] = useState(deviceModel?.name ?? '')
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({})
 
   const createMutation = useMutation({
     mutationFn: (body: CreateDeviceModelBody) => createDeviceModel(body),
@@ -20,7 +23,12 @@ export function DeviceModelModal({ mode, deviceModel, onClose }: Props) {
       queryClient.invalidateQueries({ queryKey: ['deviceModels'] })
       onClose()
     },
-    onError: () => setError('Не вдалось створити модель. Можливо, така назва вже існує.'),
+    onError: (mutationError) => {
+      const errors = extractFieldErrors(mutationError, deviceModelFieldNames)
+      const hasRenderableFieldErrors = deviceModelFieldNames.some(field => !!errors[field])
+      setFieldErrors(errors)
+      setError(hasRenderableFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to create model.'))
+    },
   })
 
   const updateMutation = useMutation({
@@ -29,20 +37,28 @@ export function DeviceModelModal({ mode, deviceModel, onClose }: Props) {
       queryClient.invalidateQueries({ queryKey: ['deviceModels'] })
       onClose()
     },
-    onError: () => setError('Не вдалось оновити модель.'),
+    onError: (mutationError) => {
+      const errors = extractFieldErrors(mutationError, deviceModelFieldNames)
+      const hasRenderableFieldErrors = deviceModelFieldNames.some(field => !!errors[field])
+      setFieldErrors(errors)
+      setError(hasRenderableFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to update model.'))
+    },
   })
 
   function handleSubmit() {
     setError(null)
+    setFieldErrors({})
     const trimmedName = name.trim()
 
     if (!trimmedName) {
-      setError('Назва є обов\'язковою')
+      setFieldErrors({ name: 'Name is required' })
+      setError('Fill in required fields')
       return
     }
 
     if (trimmedName.length > 100) {
-      setError('Назва не може перевищувати 100 символів')
+      setFieldErrors({ name: 'Name cannot exceed 100 characters' })
+      setError('Please verify your input')
       return
     }
 
@@ -58,28 +74,33 @@ export function DeviceModelModal({ mode, deviceModel, onClose }: Props) {
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{mode === 'create' ? 'Додати модель' : 'Редагувати модель'}</DialogTitle>
+      <DialogTitle>{mode === 'create' ? 'Add model' : 'Edit model'}</DialogTitle>
       <DialogContent>
         <Box sx={{ mt: 1 }}>
           <TextField
             autoFocus
             margin="dense"
-            label="Назва моделі"
+            label="Model name"
             type="text"
             fullWidth
             variant="outlined"
             value={name}
-            onChange={e => setName(e.target.value)}
-            helperText={`${name.length}/100`}
-            error={!!error}
+            onChange={e => {
+              if (fieldErrors.name) {
+                setFieldErrors({})
+              }
+              setName(e.target.value)
+            }}
+            helperText={fieldErrors.name ?? `${name.length}/100`}
+            error={!!fieldErrors.name}
             inputProps={{ maxLength: 100 }}
           />
           {error && <Box sx={{ color: 'error.main', mt: 1, fontSize: '0.875rem' }}>{error}</Box>}
         </Box>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} disabled={isPending}>Скасувати</Button>
-        <Button onClick={handleSubmit} variant="contained" disabled={isPending}>{isPending ? 'Збереження...' : 'Зберегти'}</Button>
+        <Button onClick={onClose} disabled={isPending}>Cancel</Button>
+        <Button onClick={handleSubmit} variant="contained" disabled={isPending}>{isPending ? 'Saving...' : 'Save'}</Button>
       </DialogActions>
     </Dialog>
   )

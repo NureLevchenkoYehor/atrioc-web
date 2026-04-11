@@ -30,10 +30,10 @@ function getPopupContent(feature: AcousticMeasurementZoneFeature): string {
 
   return [
     '<div style="min-width: 180px;">',
-    '<strong>Інформація по зоні</strong>',
-    `<div>Сер. шум: ${avgDba.toFixed(1)} дБ</div>`,
-    `<div>Макс. шум: ${maxDba.toFixed(1)} дБ</div>`,
-    `<div>Кількість вимірів: ${measurementCount}</div>`,
+    '<strong>Zone information</strong>',
+    `<div>Avg noise: ${avgDba.toFixed(1)} dB</div>`,
+    `<div>Max noise: ${maxDba.toFixed(1)} dB</div>`,
+    `<div>Measurements: ${measurementCount}</div>`,
     '</div>',
   ].join('')
 }

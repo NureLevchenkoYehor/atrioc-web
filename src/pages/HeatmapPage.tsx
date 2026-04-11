@@ -2,11 +2,12 @@ import { useMemo, useState, useEffect, useCallback } from 'react'
 import { MapContainer, TileLayer, useMap } from 'react-leaflet'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useDebounce } from 'use-debounce'
-import { Box, Typography, Paper, CircularProgress, Stack, Alert, TextField, Slider } from '@mui/material'
+import { Box, Typography, Paper, CircularProgress, Stack, Alert, TextField, Slider, Button } from '@mui/material'
 import 'leaflet/dist/leaflet.css'
 import { HeatmapLayer } from '../components/HeatmapLayer'
 import { getAcousticMeasurementZones } from '../api/measurements'
 import type { Map as LeafletMap } from 'leaflet'
+import { formatErrorMessage } from '../utils/errorFormatter'
 
 type ViewportBounds = {
   minLongitude: number
@@ -82,7 +83,7 @@ export function HeatmapPage() {
     })
   }, [])
 
-  const { data, isFetching, isError } = useQuery({
+  const { data, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['acousticMeasurementZones', viewport?.minLongitude, viewport?.maxLongitude, viewport?.minLatitude, viewport?.maxLatitude, fromISO, toISO, HEATMAP_ZONE_RESOLUTION],
     queryFn: () => getAcousticMeasurementZones({
       minLng: viewport!.minLongitude,
@@ -101,11 +102,19 @@ export function HeatmapPage() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 100px)' }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-        <Typography variant="h4" component="h1">Теплова мапа вимірів</Typography>
-        {isFetching && <Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={20} /><Typography variant="body2" color="primary">Оновлення зони...</Typography></Stack>}
+        <Typography variant="h4" component="h1">Measurement heatmap</Typography>
+        {isFetching && <Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={20} /><Typography variant="body2" color="primary">Updating zones...</Typography></Stack>}
       </Stack>
 
-      {isError && <Alert severity="error" sx={{ mb: 2 }}>Не вдалося завантажити виміри.</Alert>}
+      {isError && (
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={<Button color="inherit" size="small" onClick={() => refetch()} disabled={isFetching}>Retry</Button>}
+        >
+          {formatErrorMessage(error, 'Failed to load measurements.')}
+        </Alert>
+      )}
 
       <Paper elevation={2} sx={{ flexGrow: 1, borderRadius: 2, overflow: 'hidden', position: 'relative' }}>
         <MapContainer center={[49.4444, 32.0598]} zoom={13} style={{ height: '100%', width: '100%' }}>
@@ -115,32 +124,32 @@ export function HeatmapPage() {
         </MapContainer>
 
         <Paper elevation={4} sx={{ position: 'absolute', top: 20, right: 20, backgroundColor: 'rgba(255, 255, 255, 0.95)', p: 2, borderRadius: 2, zIndex: 1000, width: 280 }}>
-          <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 'bold' }}>Часовий проміжок</Typography>
+          <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 'bold' }}>Time range</Typography>
           <TextField type="date" size="small" fullWidth value={dateStr} onChange={e => setDateStr(e.target.value)} sx={{ mb: 3 }} />
-          <Typography variant="body2" color="text.secondary" gutterBottom>Години: {hourRange[0]}:00 — {hourRange[1] === 24 ? '23:59' : `${hourRange[1]}:00`}</Typography>
+          <Typography variant="body2" color="text.secondary" gutterBottom>Hours: {hourRange[0]}:00 - {hourRange[1] === 24 ? '23:59' : `${hourRange[1]}:00`}</Typography>
           <Box sx={{ px: 1 }}>
             <Slider value={hourRange} onChange={(_, newValue) => setHourRange(newValue as number[])} valueLabelDisplay="auto" step={1} marks min={0} max={24} disableSwap />
           </Box>
         </Paper>
 
         <Paper elevation={4} sx={{ position: 'absolute', bottom: 20, left: 20, backgroundColor: 'rgba(255, 255, 255, 0.95)', p: 2, borderRadius: 2, zIndex: 1000, minWidth: 220 }}>
-          <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>Легенда шуму</Typography>
+          <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>Noise legend</Typography>
           <Stack spacing={1}>
             <Stack direction="row" spacing={1} alignItems="center">
               <Box sx={{ width: 18, height: 12, borderRadius: 0.5, bgcolor: '#16a34a' }} />
-              <Typography variant="body2">&lt; 45 дБ</Typography>
+              <Typography variant="body2">&lt; 45 dB</Typography>
             </Stack>
             <Stack direction="row" spacing={1} alignItems="center">
               <Box sx={{ width: 18, height: 12, borderRadius: 0.5, bgcolor: '#eab308' }} />
-              <Typography variant="body2">45 - 60 дБ</Typography>
+              <Typography variant="body2">45 - 60 dB</Typography>
             </Stack>
             <Stack direction="row" spacing={1} alignItems="center">
               <Box sx={{ width: 18, height: 12, borderRadius: 0.5, bgcolor: '#f97316' }} />
-              <Typography variant="body2">60 - 75 дБ</Typography>
+              <Typography variant="body2">60 - 75 dB</Typography>
             </Stack>
             <Stack direction="row" spacing={1} alignItems="center">
               <Box sx={{ width: 18, height: 12, borderRadius: 0.5, bgcolor: '#dc2626' }} />
-              <Typography variant="body2">≥ 75 дБ</Typography>
+              <Typography variant="body2">≥ 75 dB</Typography>
             </Stack>
           </Stack>
         </Paper>
