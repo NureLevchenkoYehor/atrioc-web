@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { PublicLayout } from './components/PublicLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { LoginPage } from './pages/LoginPage'
 import { HeatmapPage } from './pages/HeatmapPage'
@@ -10,16 +11,18 @@ import { DeviceModelsPage } from './pages/DeviceModelsPage'
 export function App() {
   return (
     <Routes>
-      <Route element={<Layout />}>
+      <Route element={<PublicLayout />}>
         <Route path="/" element={<HeatmapPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route element={<ProtectedRoute />}>
+      </Route>
+      <Route element={<ProtectedRoute />}>
+        <Route element={<Layout />}>
           <Route path="/admin/devices" element={<DevicesPage />} />
           <Route path="/admin/profiles" element={<ProfilesPage />} />
           <Route path="/admin/models" element={<DeviceModelsPage />} />
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

@@ -14,29 +14,18 @@ export function Layout() {
           </Typography>
 
           <Stack direction="row" spacing={1} sx={{ flexGrow: 1, flexWrap: 'wrap' }}>
-            <Button component={NavLink} to="/" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
-              Heatmap
+            <Button component={NavLink} to="/admin/devices" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
+              Devices
             </Button>
-            {auth.isAuthenticated && (
-              <>
-                <Button component={NavLink} to="/admin/devices" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
-                  Devices
-                </Button>
-                <Button component={NavLink} to="/admin/profiles" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
-                  Profiles
-                </Button>
-                <Button component={NavLink} to="/admin/models" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
-                  Models
-                </Button>
-              </>
-            )}
+            <Button component={NavLink} to="/admin/profiles" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
+              Profiles
+            </Button>
+            <Button component={NavLink} to="/admin/models" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
+              Models
+            </Button>
           </Stack>
 
-          {auth.isAuthenticated ? (
-            <Button variant="outlined" onClick={auth.logout}>Logout</Button>
-          ) : (
-            <Button variant="contained" component={NavLink} to="/login">Admin login</Button>
-          )}
+          <Button variant="outlined" onClick={auth.logout}>Logout</Button>
         </Toolbar>
       </AppBar>
 
