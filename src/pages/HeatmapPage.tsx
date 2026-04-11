@@ -123,15 +123,27 @@ export function HeatmapPage() {
           </Box>
         </Paper>
 
-        {data && data.meta.zoneCount > 0 && (
-          <Paper elevation={4} sx={{ position: 'absolute', bottom: 20, left: 20, backgroundColor: 'rgba(255, 255, 255, 0.95)', p: 2, borderRadius: 2, zIndex: 1000, minWidth: 200 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>Дані у цій зоні:</Typography>
-            <Typography variant="body2" color="primary" sx={{ mb: 0.5, fontWeight: 'medium' }}>Зон: {data.meta.zoneCount}</Typography>
-            <Typography variant="body2">Роздільна здатність: {data.meta.resolution}</Typography>
-            <Typography variant="body2">Макс. шум: {data.features.length ? `${Math.max(...data.features.map(feature => feature.properties.maxDba)).toFixed(1)} дБ` : '—'}</Typography>
-            <Typography variant="body2">Серед. шум: {data.features.length ? `${(data.features.reduce((sum, feature) => sum + feature.properties.avgDba, 0) / data.features.length).toFixed(1)} дБ` : '—'}</Typography>
-          </Paper>
-        )}
+        <Paper elevation={4} sx={{ position: 'absolute', bottom: 20, left: 20, backgroundColor: 'rgba(255, 255, 255, 0.95)', p: 2, borderRadius: 2, zIndex: 1000, minWidth: 220 }}>
+          <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>Легенда шуму</Typography>
+          <Stack spacing={1}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Box sx={{ width: 18, height: 12, borderRadius: 0.5, bgcolor: '#16a34a' }} />
+              <Typography variant="body2">&lt; 45 дБ</Typography>
+            </Stack>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Box sx={{ width: 18, height: 12, borderRadius: 0.5, bgcolor: '#eab308' }} />
+              <Typography variant="body2">45 - 60 дБ</Typography>
+            </Stack>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Box sx={{ width: 18, height: 12, borderRadius: 0.5, bgcolor: '#f97316' }} />
+              <Typography variant="body2">60 - 75 дБ</Typography>
+            </Stack>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Box sx={{ width: 18, height: 12, borderRadius: 0.5, bgcolor: '#dc2626' }} />
+              <Typography variant="body2">≥ 75 дБ</Typography>
+            </Stack>
+          </Stack>
+        </Paper>
       </Paper>
     </Box>
   )
