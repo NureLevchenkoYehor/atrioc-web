@@ -8,25 +8,29 @@ import { HeatmapLayer } from '../components/HeatmapLayer'
 import { getMeasurements } from '../api/measurements'
 import type { Map as LeafletMap } from 'leaflet'
 
-function getViewportFromMap(map: LeafletMap) {
-  const center = map.getCenter().wrap()
-  const bounds = map.getBounds()
-  const latDiff = Math.abs(bounds.getNorth() - center.lat)
-  const lngDiff = Math.abs(bounds.getEast() - center.lng)
-  const radius = Math.max(latDiff, lngDiff)
-  const width = lngDiff * 2
-  const height = latDiff * 2
-
-  return { lat: center.lat, lng: center.lng, radius, width, height }
+type ViewportBounds = {
+  minLongitude: number
+  maxLongitude: number
+  minLatitude: number
+  maxLatitude: number
 }
 
-function MapController({ onBoundsChange }: { onBoundsChange: (lat: number, lng: number, radius: number, width: number, height: number) => void }) {
+function getViewportFromMap(map: LeafletMap) {
+  const bounds = map.getBounds()
+  return {
+    minLongitude: bounds.getWest(),
+    maxLongitude: bounds.getEast(),
+    minLatitude: bounds.getSouth(),
+    maxLatitude: bounds.getNorth(),
+  }
+}
+
+function MapController({ onBoundsChange }: { onBoundsChange: (bounds: ViewportBounds) => void }) {
   const map = useMap()
 
   useEffect(() => {
     const handleMoveEnd = () => {
-      const { lat, lng, radius, width, height } = getViewportFromMap(map)
-      onBoundsChange(lat, lng, radius, width, height)
+      onBoundsChange(getViewportFromMap(map))
     }
 
     handleMoveEnd()
@@ -40,7 +44,7 @@ function MapController({ onBoundsChange }: { onBoundsChange: (lat: number, lng: 
 }
 
 export function HeatmapPage() {
-  const [viewport, setViewport] = useState<{ lat: number; lng: number; radius: number; width: number; height: number } | null>(null)
+  const [viewport, setViewport] = useState<ViewportBounds | null>(null)
   const [dateStr, setDateStr] = useState(() => {
     const date = new Date()
     date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
@@ -59,23 +63,28 @@ export function HeatmapPage() {
     return { fromISO: fromDate.toISOString(), toISO: toDate.toISOString() }
   }, [dateStr, debouncedHourRange])
 
-  const handleBoundsChange = useCallback((lat: number, lng: number, radius: number, width: number, height: number) => {
+  const handleBoundsChange = useCallback((bounds: ViewportBounds) => {
     setViewport(prev => {
-      if (prev && prev.lat === lat && prev.lng === lng && prev.radius === radius && prev.width === width && prev.height === height) {
+      if (
+        prev &&
+        prev.minLongitude === bounds.minLongitude &&
+        prev.maxLongitude === bounds.maxLongitude &&
+        prev.minLatitude === bounds.minLatitude &&
+        prev.maxLatitude === bounds.maxLatitude
+      ) {
         return prev
       }
-      return { lat, lng, radius, width, height }
+      return bounds
     })
   }, [])
 
   const { data, isFetching, isError } = useQuery({
-    queryKey: ['measurements', viewport?.lat, viewport?.lng, viewport?.radius, viewport?.width, viewport?.height, fromISO, toISO],
+    queryKey: ['measurements', viewport?.minLongitude, viewport?.maxLongitude, viewport?.minLatitude, viewport?.maxLatitude, fromISO, toISO],
     queryFn: () => getMeasurements({
-      latitude: viewport!.lat,
-      longitude: viewport!.lng,
-      radius: viewport!.radius,
-      width: viewport!.width,
-      height: viewport!.height,
+      minLongitude: viewport!.minLongitude,
+      maxLongitude: viewport!.maxLongitude,
+      minLatitude: viewport!.minLatitude,
+      maxLatitude: viewport!.maxLatitude,
       from: fromISO,
       to: toISO,
       take: 2000,
