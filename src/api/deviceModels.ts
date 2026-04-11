@@ -1,15 +1,19 @@
-import { api } from "./client"
-import type { PaginatedResponse } from "./common"
+import { api } from './client'
+import type { PaginatedResponse } from './common'
 
 export type DeviceModel = {
   id: string
   name: string
 }
 
+export type DeviceModelDeviceCountDto = {
+  deviceCount: number
+}
+
 export type GetDeviceModelsQuery = {
   search?: string
-  sortBy?: "name"
-  sortOrder?: "asc" | "desc"
+  sortBy?: 'name'
+  sortOrder?: 'asc' | 'desc'
   take?: number
   skip?: number
 }
@@ -24,24 +28,28 @@ export type UpdateDeviceModelBody = {
 
 export function getDeviceModels(query: GetDeviceModelsQuery = {}): Promise<PaginatedResponse<DeviceModel>> {
   const params = new URLSearchParams()
-  if (query.search) params.set("search", query.search)
-  if (query.sortBy) params.set("sortBy", query.sortBy)
-  if (query.sortOrder) params.set("sortOrder", query.sortOrder)
-  if (query.take !== undefined) params.set("take", String(query.take))
-  if (query.skip !== undefined) params.set("skip", String(query.skip))
+  if (query.search) params.set('search', query.search)
+  if (query.sortBy) params.set('sortBy', query.sortBy)
+  if (query.sortOrder) params.set('sortOrder', query.sortOrder)
+  if (query.take !== undefined) params.set('take', String(query.take))
+  if (query.skip !== undefined) params.set('skip', String(query.skip))
 
   const qs = params.toString()
-  return api.get(`/devices/models${qs ? `?${qs}` : ""}`)
+  return api.get(`/device-models${qs ? `?${qs}` : ''}`)
 }
 
 export function createDeviceModel(body: CreateDeviceModelBody): Promise<DeviceModel> {
-  return api.post("/devices/models", body)
+  return api.post('/device-models', body)
 }
 
 export function updateDeviceModel(id: string, body: UpdateDeviceModelBody): Promise<void> {
-  return api.patch(`/devices/models/${id}`, body)
+  return api.patch(`/device-models/${id}`, body)
+}
+
+export function getDeviceModelDeviceCount(id: string): Promise<DeviceModelDeviceCountDto> {
+  return api.get(`/device-models/${id}/device-count`)
 }
 
 export function deleteDeviceModel(id: string): Promise<void> {
-  return api.delete(`/devices/models/${id}`)
+  return api.delete(`/device-models/${id}`)
 }

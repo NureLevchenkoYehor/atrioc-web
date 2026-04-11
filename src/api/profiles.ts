@@ -1,7 +1,6 @@
-import { api } from "./client"
-import type { PaginatedResponse } from "./common"
+import { api } from './client'
+import type { PaginatedResponse } from './common'
 
-// Типи — відображають що повертає бекенд
 export type Profile = {
   id: string
   login: string
@@ -14,8 +13,8 @@ export type Profile = {
 export type GetProfilesQuery = {
   search?: string
   login?: string
-  sortBy?: "name" | "surname" | "login" | "phone" | "email"
-  sortOrder?: "asc" | "desc"
+  sortBy?: 'login' | 'name' | 'createdAt'
+  sortOrder?: 'asc' | 'desc'
   take?: number
   skip?: number
 }
@@ -36,22 +35,21 @@ export type UpdateProfileBody = {
   email?: string
 }
 
-// API функції
 export function getProfiles(query: GetProfilesQuery = {}): Promise<PaginatedResponse<Profile>> {
   const params = new URLSearchParams()
-  if (query.search) params.set("search", query.search)
-  if (query.login) params.set("login", query.login)
-  if (query.sortBy) params.set("sortBy", query.sortBy)
-  if (query.sortOrder) params.set("sortOrder", query.sortOrder)
-  if (query.take) params.set("take", String(query.take))
-  if (query.skip) params.set("skip", String(query.skip))
+  if (query.search) params.set('search', query.search)
+  if (query.login) params.set('login', query.login)
+  if (query.sortBy) params.set('sortBy', query.sortBy)
+  if (query.sortOrder) params.set('sortOrder', query.sortOrder)
+  if (query.take !== undefined) params.set('take', String(query.take))
+  if (query.skip !== undefined) params.set('skip', String(query.skip))
 
   const qs = params.toString()
-  return api.get(`/profiles${qs ? `?${qs}` : ""}`)
+  return api.get(`/profiles${qs ? `?${qs}` : ''}`)
 }
 
 export function createProfile(body: CreateProfileBody): Promise<Profile> {
-  return api.post("/profiles", body)
+  return api.post('/profiles', body)
 }
 
 export function updateProfile(id: string, body: UpdateProfileBody): Promise<void> {

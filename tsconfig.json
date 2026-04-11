@@ -8,8 +8,10 @@
       "path": "./tsconfig.node.json"
     }
   ],
-  "types": [
-    "bun",
-    "node"
-  ]
+  "compilerOptions": {
+    "types": [
+      "bun",
+      "node"
+    ]
+  }
 }

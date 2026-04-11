@@ -1,0 +1,24 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { api } from '../api/client'
+import { login as loginRequest } from '../api/auth'
+import { AuthContext, type AuthContextValue } from './auth-context'
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [token, setToken] = useState<string | null>(() => api.getToken())
+
+  useEffect(() => {
+    api.setToken(token)
+  }, [token])
+
+  const value = useMemo<AuthContextValue>(() => ({
+    token,
+    isAuthenticated: token !== null,
+    login: async (login, password) => {
+      const result = await loginRequest({ login, password })
+      setToken(result.accessToken)
+    },
+    logout: () => setToken(null),
+  }), [token])
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}

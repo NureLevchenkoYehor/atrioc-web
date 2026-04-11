@@ -1,5 +1,5 @@
-import { api } from "./client"
-import type { PaginatedResponse } from "./common"
+import { api } from './client'
+import type { PaginatedResponse } from './common'
 
 export type GetAcousticMeasurementsQuery = {
   longitude: number
@@ -9,8 +9,8 @@ export type GetAcousticMeasurementsQuery = {
   height?: number
   from?: string
   to?: string
-  sortBy?: "measuredAt" | "maxDba" | "avgDba"
-  sortOrder?: "asc" | "desc"
+  sortBy?: 'recordedAt' | 'maxDba' | 'avgDba' | 'deviceId'
+  sortOrder?: 'asc' | 'desc'
   take?: number
   skip?: number
 }
@@ -18,15 +18,17 @@ export type GetAcousticMeasurementsQuery = {
 export type AcousticMeasurementResponseDto = {
   id: string
   deviceId: string
-  locationId: string
   location: {
-    longitude: number
-    latitude: number
+    locationId: string
+    coordinates: {
+      longitude: number
+      latitude: number
+    }
   }
   maxDba: number
   avgDba: number
   intervalS: number
-  measuredAt: string // У JSON дати приходять як ISO-рядки
+  measuredAt: string
 }
 
 export type AcousticMeasurementsPaginatedDto = PaginatedResponse<AcousticMeasurementResponseDto> & {
@@ -39,20 +41,18 @@ export type AcousticMeasurementsPaginatedDto = PaginatedResponse<AcousticMeasure
 
 export function getMeasurements(query: GetAcousticMeasurementsQuery): Promise<AcousticMeasurementsPaginatedDto> {
   const params = new URLSearchParams()
-
-  params.set("longitude", String(query.longitude))
-  params.set("latitude", String(query.latitude))
-  params.set("radius", String(query.radius)) // Припускаю, що радіус на бекенді в метрах
-
-  if (query.width !== undefined) params.set("width", String(query.width))
-  if (query.height !== undefined) params.set("height", String(query.height))
-  if (query.from) params.set("from", query.from)
-  if (query.to) params.set("to", query.to)
-  if (query.sortBy) params.set("sortBy", query.sortBy)
-  if (query.sortOrder) params.set("sortOrder", query.sortOrder)
-  if (query.take !== undefined) params.set("take", String(query.take))
-  if (query.skip !== undefined) params.set("skip", String(query.skip))
+  params.set('longitude', String(query.longitude))
+  params.set('latitude', String(query.latitude))
+  params.set('radius', String(query.radius))
+  if (query.width !== undefined) params.set('width', String(query.width))
+  if (query.height !== undefined) params.set('height', String(query.height))
+  if (query.from) params.set('from', query.from)
+  if (query.to) params.set('to', query.to)
+  if (query.sortBy) params.set('sortBy', query.sortBy)
+  if (query.sortOrder) params.set('sortOrder', query.sortOrder)
+  if (query.take !== undefined) params.set('take', String(query.take))
+  if (query.skip !== undefined) params.set('skip', String(query.skip))
 
   const qs = params.toString()
-  return api.get(`/devices/acoustic-measurements${qs ? `?${qs}` : ""}`)
+  return api.get(`/acoustic-measurements${qs ? `?${qs}` : ''}`)
 }
