@@ -1,9 +1,16 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { AppBar, Toolbar, Typography, Button, Box, Stack } from '@mui/material'
-import { useAuth } from '../auth/useAuth'
+import { useQuery } from '@tanstack/react-query'
+import { getCurrentProfile } from '../api/profiles'
 
 export function Layout() {
-  const auth = useAuth()
+  const profileQuery = useQuery({
+    queryKey: ['profile-me'],
+    queryFn: getCurrentProfile,
+    staleTime: 30_000,
+  })
+
+  const isSuperadmin = profileQuery.data?.role === 'superadmin'
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', bgcolor: '#f5f7fb' }}>
@@ -14,18 +21,22 @@ export function Layout() {
           </Typography>
 
           <Stack direction="row" spacing={1} sx={{ flexGrow: 1, flexWrap: 'wrap' }}>
+            <Button component={NavLink} to="/admin/profile" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
+              My profile
+            </Button>
+            {isSuperadmin && (
+              <Button component={NavLink} to="/admin/profiles" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
+                Profiles
+              </Button>
+            )}
             <Button component={NavLink} to="/admin/devices" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
               Devices
-            </Button>
-            <Button component={NavLink} to="/admin/profiles" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
-              Profiles
             </Button>
             <Button component={NavLink} to="/admin/models" sx={{ color: 'text.primary', '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}>
               Models
             </Button>
           </Stack>
 
-          <Button variant="outlined" onClick={auth.logout}>Logout</Button>
         </Toolbar>
       </AppBar>
 

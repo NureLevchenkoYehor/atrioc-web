@@ -4,6 +4,7 @@ import type { PaginatedResponse } from './common'
 export type Profile = {
   id: string
   login: string
+  role: string
   name?: string
   surname?: string
   phone?: string
@@ -46,6 +47,10 @@ export function getProfiles(query: GetProfilesQuery = {}): Promise<PaginatedResp
 
   const qs = params.toString()
   return api.get(`/profiles${qs ? `?${qs}` : ''}`)
+}
+
+export function getCurrentProfile(): Promise<Profile> {
+  return api.get('/profiles/me')
 }
 
 export function createProfile(body: CreateProfileBody): Promise<Profile> {

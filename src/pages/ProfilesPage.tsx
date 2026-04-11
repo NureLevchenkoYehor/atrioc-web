@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useDebounce } from 'use-debounce'
 import { Box, Button, TextField, Typography, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, CircularProgress, Stack } from '@mui/material'
-import { getProfiles, deleteProfile, type Profile, type GetProfilesQuery } from '../api/profiles'
+import { getCurrentProfile, getProfiles, deleteProfile, type Profile, type GetProfilesQuery } from '../api/profiles'
 import { ProfileModal } from '../components/ProfileModal'
+import { useAuth } from '../auth/useAuth'
 
 type ModalState =
   | { mode: 'closed' }
@@ -11,6 +12,7 @@ type ModalState =
   | { mode: 'edit', profile: Profile }
 
 export function ProfilesPage() {
+  const auth = useAuth()
   const queryClient = useQueryClient()
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch] = useDebounce(searchInput, 300)
@@ -24,9 +26,20 @@ export function ProfilesPage() {
     placeholderData: prev => prev,
   })
 
+  const meQuery = useQuery({
+    queryKey: ['profile-me'],
+    queryFn: getCurrentProfile,
+    staleTime: 30_000,
+  })
+
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteProfile(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profiles'] }),
+    mutationFn: ({ id }: { id: string, isSelf: boolean }) => deleteProfile(id),
+    onSuccess: (_result, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['profiles'] })
+      if (variables.isSelf) {
+        auth.logout()
+      }
+    },
   })
 
   function handleSearch(e: React.ChangeEvent<HTMLInputElement>) {
@@ -47,8 +60,12 @@ export function ProfilesPage() {
   function handlePrevPage() { setQuery(prev => ({ ...prev, skip: Math.max(0, (prev.skip ?? 0) - (prev.take ?? 10)) })) }
 
   function handleDelete(id: string) {
-    if (confirm('Archive profile?')) {
-      deleteMutation.mutate(id)
+    const isSelf = id === meQuery.data?.id
+    const warning = isSelf
+      ? 'You are deleting your own account. You will be logged out immediately after deletion. Continue?'
+      : 'Archive profile?'
+    if (confirm(warning)) {
+      deleteMutation.mutate({ id, isSelf })
     }
   }
 
@@ -79,6 +96,7 @@ export function ProfilesPage() {
                 <TableCell sx={{ fontWeight: 'bold' }}>Surname</TableCell>
                 <TableCell sx={{ fontWeight: 'bold' }}>Email</TableCell>
                 <TableCell sx={{ fontWeight: 'bold' }}>Phone</TableCell>
+                <TableCell sx={{ fontWeight: 'bold' }}>Role</TableCell>
                 <TableCell sx={{ fontWeight: 'bold', width: 200 }}>Actions</TableCell>
               </TableRow>
             </TableHead>
@@ -90,10 +108,19 @@ export function ProfilesPage() {
                   <TableCell>{profile.surname ?? '—'}</TableCell>
                   <TableCell>{profile.email ?? '—'}</TableCell>
                   <TableCell>{profile.phone ?? '—'}</TableCell>
+                  <TableCell>{profile.role}</TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={1}>
                       <Button size="small" variant="outlined" onClick={() => setModal({ mode: 'edit', profile })}>Edit</Button>
-                      <Button size="small" variant="outlined" color="error" onClick={() => handleDelete(profile.id)}>Delete</Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        disabled={profile.role === 'superadmin'}
+                        onClick={() => handleDelete(profile.id)}
+                      >
+                        Delete
+                      </Button>
                     </Stack>
                   </TableCell>
                 </TableRow>
