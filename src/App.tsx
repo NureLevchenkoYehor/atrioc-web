@@ -18,9 +18,9 @@ export function App() {
       <Route element={<ProtectedRoute />}>
         <Route path="/admin" element={<Navigate to="/admin/devices" replace />} />
         <Route element={<Layout />}>
-          <Route path="/admin/devices" element={<DevicesPage />} />
           <Route path="/admin/profiles" element={<ProfilesPage />} />
           <Route path="/admin/models" element={<DeviceModelsPage />} />
+          <Route path="/admin/devices" element={<DevicesPage />} />
         </Route>
         <Route path="/admin/*" element={<Navigate to="/admin/devices" replace />} />
       </Route>
