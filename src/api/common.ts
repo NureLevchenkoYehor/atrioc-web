@@ -12,6 +12,10 @@ export type PaginatedResponse<T> = {
 export type ApiErrorBody = {
   code: string
   message: string
+  businessCode?: string
+  category?: ApiErrorCategory
+  requestId?: string
+  traceId?: string
   details?: Array<{
     path?: string[] | string
     message: string
@@ -19,9 +23,15 @@ export type ApiErrorBody = {
   }>
 }
 
+export type ApiErrorCategory = 'network' | 'auth' | 'validation' | 'server' | 'client' | 'unknown'
+
 export class ApiError extends Error {
   status: number
   code?: string
+  businessCode?: string
+  category: ApiErrorCategory
+  requestId?: string
+  traceId?: string
   details?: ApiErrorBody['details']
 
   constructor(status: number, body?: ApiErrorBody) {
@@ -29,6 +39,10 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.status = status
     this.code = body?.code
+    this.businessCode = body?.businessCode
+    this.category = body?.category ?? 'unknown'
+    this.requestId = body?.requestId
+    this.traceId = body?.traceId
     this.details = body?.details
   }
 }

@@ -5,6 +5,8 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
 import { App } from './App'
 import { AuthProvider } from './auth/AuthContext'
+import { mapToAppError } from './application/errors/errorMapper'
+import { AppNotifier, notifyAppError } from './components/common/AppNotifier'
 import { isRetriableError } from './utils/errorFormatter'
 import './index.css'
 
@@ -12,11 +14,13 @@ const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error) => {
       console.error('Query failed:', error)
+      notifyAppError(mapToAppError(error))
     },
   }),
   mutationCache: new MutationCache({
     onError: (error) => {
       console.error('Mutation failed:', error)
+      notifyAppError(mapToAppError(error))
     },
   }),
   defaultOptions: {
@@ -48,6 +52,7 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <ThemeProvider theme={theme}>
           <CssBaseline />
+          <AppNotifier />
           <BrowserRouter>
             <App />
           </BrowserRouter>

@@ -1,4 +1,4 @@
-import { ApiError, type ApiErrorBody } from './common'
+import { ApiError, type ApiErrorBody, type ApiErrorCategory } from './common'
 import { REQUEST_TIMEOUT_MS } from '../config/appConfig'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
@@ -16,6 +16,87 @@ function setToken(token: string | null) {
     return
   }
   localStorage.setItem(TOKEN_STORAGE_KEY, token)
+}
+
+function getHeaderValue(headers: Headers, names: string[]): string | undefined {
+  for (const name of names) {
+    const value = headers.get(name)
+    if (value) {
+      return value
+    }
+  }
+
+  return undefined
+}
+
+function pickStringFromUnknownRecord(source: unknown, keys: string[]): string | undefined {
+  if (!source || typeof source !== 'object') {
+    return undefined
+  }
+
+  const record = source as Record<string, unknown>
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === 'string' && value.trim()) {
+      return value
+    }
+  }
+
+  return undefined
+}
+
+function detectCategory(status: number): ApiErrorCategory {
+  if (status === 0) {
+    return 'network'
+  }
+
+  if (status === 401 || status === 403) {
+    return 'auth'
+  }
+
+  if (status === 400 || status === 422) {
+    return 'validation'
+  }
+
+  if (status >= 500) {
+    return 'server'
+  }
+
+  if (status >= 400) {
+    return 'client'
+  }
+
+  return 'unknown'
+}
+
+function normalizeErrorBody(status: number, rawBody: unknown, headers?: Headers): ApiErrorBody {
+  const bodyMessage = pickStringFromUnknownRecord(rawBody, ['message', 'error', 'title'])
+  const bodyCode = pickStringFromUnknownRecord(rawBody, ['code'])
+  const bodyBusinessCode = pickStringFromUnknownRecord(rawBody, ['businessCode', 'business_code', 'errorCode'])
+  const bodyCategory = pickStringFromUnknownRecord(rawBody, ['category']) as ApiErrorCategory | undefined
+
+  const bodyRequestId = pickStringFromUnknownRecord(rawBody, ['requestId', 'request_id'])
+  const bodyTraceId = pickStringFromUnknownRecord(rawBody, ['traceId', 'trace_id'])
+
+  const requestId = bodyRequestId
+    ?? getHeaderValue(headers ?? new Headers(), ['x-request-id', 'request-id'])
+  const traceId = bodyTraceId
+    ?? getHeaderValue(headers ?? new Headers(), ['x-trace-id', 'trace-id', 'x-correlation-id'])
+
+  const record = rawBody && typeof rawBody === 'object' ? rawBody as Record<string, unknown> : undefined
+  const details = Array.isArray(record?.details)
+    ? record.details as ApiErrorBody['details']
+    : undefined
+
+  return {
+    code: bodyCode ?? 'HTTP_ERROR',
+    businessCode: bodyBusinessCode,
+    category: bodyCategory ?? detectCategory(status),
+    message: bodyMessage ?? `HTTP ${status}`,
+    requestId,
+    traceId,
+    details,
+  }
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -38,18 +119,28 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
-      throw new ApiError(0, { code: 'NETWORK_TIMEOUT', message: 'Request timed out' })
+      throw new ApiError(0, {
+        code: 'NETWORK_TIMEOUT',
+        businessCode: 'NETWORK_TIMEOUT',
+        category: 'network',
+        message: 'Request timed out',
+      })
     }
 
-    throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Network error' })
+    throw new ApiError(0, {
+      code: 'NETWORK_ERROR',
+      businessCode: 'NETWORK_ERROR',
+      category: 'network',
+      message: 'Network error',
+    })
   }
 
   if (!response.ok) {
-    let body: ApiErrorBody | undefined
+    let rawBody: unknown
     try {
-      body = await response.json() as ApiErrorBody
+      rawBody = await response.json()
     } catch {
-      body = undefined
+      rawBody = undefined
     }
 
     if (response.status === 401 || response.status === 403) {
@@ -57,7 +148,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
     }
 
-    throw new ApiError(response.status, body)
+    throw new ApiError(response.status, normalizeErrorBody(response.status, rawBody, response.headers))
   }
 
   if (response.status === 204) {
@@ -69,6 +160,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   } catch {
     throw new ApiError(response.status, {
       code: 'INVALID_RESPONSE',
+      businessCode: 'INVALID_RESPONSE',
+      category: 'server',
       message: 'Server returned invalid JSON',
     })
   }
