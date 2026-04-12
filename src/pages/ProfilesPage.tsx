@@ -5,6 +5,8 @@ import { Box, Button, TextField, Typography, Paper, Table, TableBody, TableCell,
 import { getCurrentProfile, getProfiles, deleteProfile, type Profile, type GetProfilesQuery } from '../api/profiles'
 import { ProfileModal } from '../components/ProfileModal'
 import { useAuth } from '../auth/useAuth'
+import { invalidateProfilesList } from '../application/cachePolicy'
+import { profileKeys } from '../application/queryKeys'
 
 type ModalState =
   | { mode: 'closed' }
@@ -21,13 +23,13 @@ export function ProfilesPage() {
   const [query, setQuery] = useState<GetProfilesQuery>({ take: 10, skip: 0, sortBy: 'login', sortOrder: 'asc' })
 
   const { data, isLoading, isError, isFetching } = useQuery({
-    queryKey: ['profiles', { ...query, search: debouncedSearch }],
+    queryKey: profileKeys.list({ ...query, search: debouncedSearch }),
     queryFn: () => getProfiles({ ...query, search: debouncedSearch }),
     placeholderData: prev => prev,
   })
 
   const meQuery = useQuery({
-    queryKey: ['profile-me'],
+    queryKey: profileKeys.me(),
     queryFn: getCurrentProfile,
     staleTime: 30_000,
   })
@@ -35,7 +37,7 @@ export function ProfilesPage() {
   const deleteMutation = useMutation({
     mutationFn: ({ id }: { id: string, isSelf: boolean }) => deleteProfile(id),
     onSuccess: (_result, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['profiles'] })
+      void invalidateProfilesList(queryClient)
       if (variables.isSelf) {
         auth.logout()
       }

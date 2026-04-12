@@ -2,10 +2,11 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { AppBar, Toolbar, Typography, Button, Box, Stack } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
 import { getCurrentProfile } from '../api/profiles'
+import { profileKeys } from '../application/queryKeys'
 
 export function Layout() {
   const profileQuery = useQuery({
-    queryKey: ['profile-me'],
+    queryKey: profileKeys.me(),
     queryFn: getCurrentProfile,
     staleTime: 30_000,
   })

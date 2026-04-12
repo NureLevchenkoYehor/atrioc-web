@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Box, Stack } from '@mui/material'
 import { createProfile, updateProfile, type Profile, type CreateProfileBody, type UpdateProfileBody } from '../api/profiles'
 import { extractFieldErrors, formatErrorMessage, type FieldErrorMap } from '../utils/errorFormatter'
+import { invalidateProfilesList } from '../application/cachePolicy'
 
 type Props = {
   mode: 'create' | 'edit'
@@ -27,7 +28,7 @@ export function ProfileModal({ mode, profile, onClose }: Props) {
   const createMutation = useMutation({
     mutationFn: (body: CreateProfileBody) => createProfile(body),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['profiles'] })
+      void invalidateProfilesList(queryClient)
       onClose()
     },
     onError: (mutationError) => {
@@ -41,7 +42,7 @@ export function ProfileModal({ mode, profile, onClose }: Props) {
   const updateMutation = useMutation({
     mutationFn: (body: UpdateProfileBody) => updateProfile(profile!.id, body),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['profiles'] })
+      void invalidateProfilesList(queryClient)
       onClose()
     },
     onError: (mutationError) => {

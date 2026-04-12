@@ -4,6 +4,8 @@ import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogCont
 import { deleteProfile, getCurrentProfile, updateProfile, type UpdateProfileBody } from '../api/profiles'
 import { useAuth } from '../auth/useAuth'
 import { extractFieldErrors, formatErrorMessage, type FieldErrorMap } from '../utils/errorFormatter'
+import { invalidateProfilesListAndMe } from '../application/cachePolicy'
+import { profileKeys } from '../application/queryKeys'
 
 const profileFieldNames = ['name', 'surname', 'email', 'phone']
 
@@ -50,7 +52,7 @@ export function MyProfilePage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({})
 
   const profileQuery = useQuery({
-    queryKey: ['profile-me'],
+    queryKey: profileKeys.me(),
     queryFn: getCurrentProfile,
     staleTime: 30_000,
   })
@@ -65,10 +67,7 @@ export function MyProfilePage() {
     onSuccess: async () => {
       setSuccessMessage('Profile updated')
       setIsEditOpen(false)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['profile-me'] }),
-        queryClient.invalidateQueries({ queryKey: ['profiles'] }),
-      ])
+      await invalidateProfilesListAndMe(queryClient)
     },
     onError: mutationError => {
       const errors = extractFieldErrors(mutationError, profileFieldNames)
