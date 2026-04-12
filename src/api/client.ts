@@ -1,8 +1,8 @@
 import { ApiError, type ApiErrorBody } from './common'
+import { REQUEST_TIMEOUT_MS } from '../config/appConfig'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 const TOKEN_STORAGE_KEY = 'atrioc.accessToken'
-const REQUEST_TIMEOUT_MS = 15000
 
 export const UNAUTHORIZED_EVENT = 'atrioc:unauthorized'
 

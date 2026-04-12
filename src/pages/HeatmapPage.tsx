@@ -6,6 +6,7 @@ import { Box, Typography, Paper, CircularProgress, Stack, Alert, TextField, Slid
 import 'leaflet/dist/leaflet.css'
 import { HeatmapLayer } from '../components/HeatmapLayer'
 import { getAcousticMeasurementZones } from '../api/measurements'
+import { HEATMAP_ZONE_RESOLUTION } from '../config/appConfig'
 import type { Map as LeafletMap } from 'leaflet'
 import { formatErrorMessage } from '../utils/errorFormatter'
 
@@ -15,8 +16,6 @@ type ViewportBounds = {
   minLatitude: number
   maxLatitude: number
 }
-
-const HEATMAP_ZONE_RESOLUTION = 9
 
 function getViewportFromMap(map: LeafletMap) {
   const bounds = map.getBounds()

@@ -2,22 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet'
 import { Box, Button, TextField, Typography, Paper, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, CircularProgress, Stack, Chip } from '@mui/material'
-import { getDevices, deleteDevice, type DeviceResponseDto, type GetDevicesQuery, type DeviceStatus } from '../api/devices'
+import { getDevices, deleteDevice, type DeviceResponseDto, type GetDevicesQuery } from '../api/devices'
 import { getDeviceModels } from '../api/deviceModels'
 import { DeviceModal } from '../components/DeviceModal'
+import { DEVICE_STATUS_LABELS, type DeviceStatus } from '../domain/device/status'
 import 'leaflet/dist/leaflet.css'
 
 type ModalState =
   | { mode: 'closed' }
   | { mode: 'create' }
   | { mode: 'edit'; device: DeviceResponseDto }
-
-const STATUS_LABELS: Record<DeviceStatus, string> = {
-  in_stock: 'In stock',
-  deployed: 'Deployed',
-  fixing: 'Under repair',
-  decommissioned: 'Decommissioned',
-}
 
 type FocusRequest = {
   center: [number, number]
@@ -122,7 +116,7 @@ export function DevicesPage() {
           </TextField>
           <TextField select size="small" label="Status" value={query.status ?? ''} onChange={e => updateFilter({ status: (e.target.value as DeviceStatus) || undefined })} sx={{ minWidth: 150 }}>
             <MenuItem value="">All statuses</MenuItem>
-            {Object.entries(STATUS_LABELS).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+            {Object.entries(DEVICE_STATUS_LABELS).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
           </TextField>
           <TextField select size="small" label="Activity" value={query.active ?? ''} onChange={e => updateFilter({ active: (e.target.value as 'true' | 'false') || undefined })} sx={{ minWidth: 120 }}>
             <MenuItem value="">All</MenuItem>
@@ -156,7 +150,7 @@ export function DevicesPage() {
                   <TableCell>{modelsMap[device.modelId] || '—'}</TableCell>
                   <TableCell sx={{ fontFamily: 'monospace' }}>{device.serialNumber}</TableCell>
                   <TableCell>{device.customName ?? '—'}</TableCell>
-                  <TableCell><Chip label={STATUS_LABELS[device.status]} size="small" variant="outlined" /></TableCell>
+                  <TableCell><Chip label={DEVICE_STATUS_LABELS[device.status]} size="small" variant="outlined" /></TableCell>
                   <TableCell sx={{ color: device.batteryLevel !== null && device.batteryLevel < 20 ? 'error.main' : 'inherit' }}>{device.batteryLevel !== null ? `${device.batteryLevel}%` : '—'}</TableCell>
                   <TableCell><Chip label={device.isActive ? 'Online' : 'Offline'} color={device.isActive ? 'success' : 'default'} size="small" /></TableCell>
                   <TableCell onClick={e => e.stopPropagation()}>
@@ -206,7 +200,7 @@ export function DevicesPage() {
                       <Stack spacing={0.5}>
                         <Typography variant="subtitle2">{device.customName ?? device.serialNumber}</Typography>
                         <Typography variant="body2">{modelsMap[device.modelId] || 'Unknown model'}</Typography>
-                        <Typography variant="body2">{STATUS_LABELS[device.status]}</Typography>
+                        <Typography variant="body2">{DEVICE_STATUS_LABELS[device.status]}</Typography>
                       </Stack>
                     </Popup>
                   </CircleMarker>

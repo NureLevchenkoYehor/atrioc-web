@@ -1,8 +1,7 @@
 import { api } from './client'
 import type { PaginatedResponse } from './common'
+import type { DeviceStatus } from '../domain/device/status'
 import { buildSearchParams, toQueryString } from './queryParams'
-
-export type DeviceStatus = 'in_stock' | 'deployed' | 'fixing' | 'decommissioned'
 
 export type DeviceLocation = {
   locationId: string

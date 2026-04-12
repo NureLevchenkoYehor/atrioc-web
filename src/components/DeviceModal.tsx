@@ -1,22 +1,16 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Box, Stack, MenuItem, Typography } from '@mui/material'
-import { createDevice, updateDevice, rotateDeviceKey, type DeviceResponseDto, type CreateDeviceBody, type UpdateDeviceBody, type DeviceStatus } from '../api/devices'
+import { createDevice, updateDevice, rotateDeviceKey, type DeviceResponseDto, type CreateDeviceBody, type UpdateDeviceBody } from '../api/devices'
 import { getDeviceModels } from '../api/deviceModels'
 import { extractFieldErrors, formatErrorMessage, type FieldErrorMap } from '../utils/errorFormatter'
+import { DEVICE_STATUS_OPTIONS, type DeviceStatus } from '../domain/device/status'
 
 type Props = {
   mode: 'create' | 'edit'
   device?: DeviceResponseDto
   onClose: () => void
 }
-
-const STATUSES: { value: DeviceStatus; label: string }[] = [
-  { value: 'in_stock', label: 'In stock' },
-  { value: 'deployed', label: 'Deployed' },
-  { value: 'fixing', label: 'Under repair' },
-  { value: 'decommissioned', label: 'Decommissioned' },
-]
 
 export function DeviceModal({ mode, device, onClose }: Props) {
   const deviceFieldNames = ['modelId', 'serialNumber', 'customName', 'status']
@@ -185,7 +179,7 @@ export function DeviceModal({ mode, device, onClose }: Props) {
                   error={!!fieldErrors.status}
                   helperText={fieldErrors.status}
                 >
-                  {STATUSES.map(status => <MenuItem key={status.value} value={status.value}>{status.label}</MenuItem>)}
+                  {DEVICE_STATUS_OPTIONS.map(status => <MenuItem key={status.value} value={status.value}>{status.label}</MenuItem>)}
                 </TextField>
               )}
               {error && <Box sx={{ color: 'error.main', fontSize: '0.875rem' }}>{error}</Box>}
