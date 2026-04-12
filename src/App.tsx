@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { Layout } from './components/Layout'
 import { PublicLayout } from './components/PublicLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
@@ -29,16 +30,44 @@ function DocumentTitleUpdater() {
   return null
 }
 
+function PublicBranch() {
+  const location = useLocation()
+
+  return (
+    <ErrorBoundary
+      title="The public area failed to render."
+      message="Try moving to another public page or refresh the current view."
+      resetKeys={[location.pathname]}
+    >
+      <PublicLayout />
+    </ErrorBoundary>
+  )
+}
+
+function AdminBranch() {
+  const location = useLocation()
+
+  return (
+    <ErrorBoundary
+      title="The admin area failed to render."
+      message="Try navigating to another admin page or refresh the view."
+      resetKeys={[location.pathname]}
+    >
+      <ProtectedRoute />
+    </ErrorBoundary>
+  )
+}
+
 export function App() {
   return (
     <>
       <DocumentTitleUpdater />
       <Routes>
-        <Route element={<PublicLayout />}>
+        <Route element={<PublicBranch />}>
           <Route path="/" element={<HeatmapPage />} />
           <Route path="/login" element={<LoginPage />} />
         </Route>
-        <Route element={<ProtectedRoute />}>
+        <Route element={<AdminBranch />}>
           <Route path="/admin" element={<Navigate to="/admin/devices" replace />} />
           <Route element={<Layout />}>
             <Route path="/admin/profile" element={<MyProfilePage />} />

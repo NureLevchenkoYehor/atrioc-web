@@ -6,6 +6,7 @@ import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
 import { App } from './App'
 import { AuthProvider } from './auth/AuthContext'
 import { mapToAppError } from './application/errors/errorMapper'
+import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { AppNotifier, notifyAppError } from './components/common/AppNotifier'
 import { isRetriableError } from './utils/errorFormatter'
 import './index.css'
@@ -53,9 +54,16 @@ createRoot(document.getElementById('root')!).render(
         <ThemeProvider theme={theme}>
           <CssBaseline />
           <AppNotifier />
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
+          <ErrorBoundary
+            title="The app shell failed to render."
+            message="Reload the page to try again."
+            resetLabel="Reload app"
+            onReset={() => window.location.reload()}
+          >
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </ErrorBoundary>
         </ThemeProvider>
       </AuthProvider>
     </QueryClientProvider>

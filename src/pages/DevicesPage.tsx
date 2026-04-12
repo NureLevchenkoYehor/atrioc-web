@@ -6,6 +6,7 @@ import { getDevices, deleteDevice, type DeviceResponseDto, type GetDevicesQuery 
 import { getDeviceModels } from '../api/deviceModels'
 import { useListQueryState } from '../application/list/useListQueryState'
 import { PaginationBar } from '../components/common/PaginationBar'
+import { ErrorBoundary } from '../components/common/ErrorBoundary'
 import { DeviceModal } from '../components/DeviceModal'
 import { DEVICE_STATUS_LABELS, type DeviceStatus } from '../domain/device/status'
 import 'leaflet/dist/leaflet.css'
@@ -181,40 +182,46 @@ export function DevicesPage() {
         />
       )}
 
-      <Paper ref={mapSectionRef} variant="outlined" sx={{ mt: 3, overflow: 'hidden' }}>
-        <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
-          <Typography variant="h6">Device map</Typography>
-          <Typography variant="body2" color="text.secondary">Use Focus in the table to center the map on a device pin.</Typography>
-        </Box>
-        <Box sx={{ height: 420 }}>
-          <MapContainer center={defaultMapCenter} zoom={11} style={{ height: '100%', width: '100%' }}>
-            <MapFocusController request={focusRequest} />
-            <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-            {visibleDevices
-              .filter(device => device.location)
-              .map(device => {
-                const coordinates = device.location!.coordinates
-                return (
-                  <CircleMarker
-                    key={device.id}
-                    center={[coordinates.latitude, coordinates.longitude]}
-                    radius={device.id === selectedDeviceId ? 12 : 8}
-                    pathOptions={{ color: device.id === selectedDeviceId ? '#0f766e' : '#2563eb', fillColor: device.id === selectedDeviceId ? '#0f766e' : '#2563eb', fillOpacity: 0.7 }}
-                    eventHandlers={{ click: () => setSelectedDeviceId(device.id) }}
-                  >
-                    <Popup>
-                      <Stack spacing={0.5}>
-                        <Typography variant="subtitle2">{device.customName ?? device.serialNumber}</Typography>
-                        <Typography variant="body2">{modelsMap[device.modelId] || 'Unknown model'}</Typography>
-                        <Typography variant="body2">{DEVICE_STATUS_LABELS[device.status]}</Typography>
-                      </Stack>
-                    </Popup>
-                  </CircleMarker>
-                )
-              })}
-          </MapContainer>
-        </Box>
-      </Paper>
+      <ErrorBoundary
+        title="The device map failed to render."
+        message="The table and filters are still available."
+        resetLabel="Retry map"
+      >
+        <Paper ref={mapSectionRef} variant="outlined" sx={{ mt: 3, overflow: 'hidden' }}>
+          <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
+            <Typography variant="h6">Device map</Typography>
+            <Typography variant="body2" color="text.secondary">Use Focus in the table to center the map on a device pin.</Typography>
+          </Box>
+          <Box sx={{ height: 420 }}>
+            <MapContainer center={defaultMapCenter} zoom={11} style={{ height: '100%', width: '100%' }}>
+              <MapFocusController request={focusRequest} />
+              <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              {visibleDevices
+                .filter(device => device.location)
+                .map(device => {
+                  const coordinates = device.location!.coordinates
+                  return (
+                    <CircleMarker
+                      key={device.id}
+                      center={[coordinates.latitude, coordinates.longitude]}
+                      radius={device.id === selectedDeviceId ? 12 : 8}
+                      pathOptions={{ color: device.id === selectedDeviceId ? '#0f766e' : '#2563eb', fillColor: device.id === selectedDeviceId ? '#0f766e' : '#2563eb', fillOpacity: 0.7 }}
+                      eventHandlers={{ click: () => setSelectedDeviceId(device.id) }}
+                    >
+                      <Popup>
+                        <Stack spacing={0.5}>
+                          <Typography variant="subtitle2">{device.customName ?? device.serialNumber}</Typography>
+                          <Typography variant="body2">{modelsMap[device.modelId] || 'Unknown model'}</Typography>
+                          <Typography variant="body2">{DEVICE_STATUS_LABELS[device.status]}</Typography>
+                        </Stack>
+                      </Popup>
+                    </CircleMarker>
+                  )
+                })}
+            </MapContainer>
+          </Box>
+        </Paper>
+      </ErrorBoundary>
 
       {modal.mode !== 'closed' && (
         <DeviceModal mode={modal.mode} device={modal.mode === 'edit' ? modal.device : undefined} onClose={() => setModal({ mode: 'closed' })} />
