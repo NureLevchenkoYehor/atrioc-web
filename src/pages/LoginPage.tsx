@@ -58,7 +58,6 @@ export function LoginPage() {
         <Stack component="form" spacing={2} onSubmit={handleSubmit}>
           <Box>
             <Typography variant="h4" sx={{ fontWeight: 800 }}>Admin login</Typography>
-            <Typography variant="body2" color="text.secondary">Use your JWT-backed admin account to unlock management views.</Typography>
           </Box>
           {error && <Alert severity="error">{error}</Alert>}
           <TextField
