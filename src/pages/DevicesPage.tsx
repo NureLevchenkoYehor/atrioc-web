@@ -163,6 +163,7 @@ export function DevicesPage() {
           <Table size="small">
             <TableHead>
               <TableRow sx={{ backgroundColor: '#f5f5f5' }}>
+                <TableCell sx={{ fontWeight: 'bold' }}>ID</TableCell>
                 <TableCell onClick={() => handleSort('modelName')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Model {query.sortBy === 'modelName' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
                 <TableCell onClick={() => handleSort('serialNumber')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Serial {query.sortBy === 'serialNumber' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
                 <TableCell onClick={() => handleSort('customName')} sx={{ cursor: 'pointer', fontWeight: 'bold' }}>Name {query.sortBy === 'customName' && (query.sortOrder === 'asc' ? '↑' : '↓')}</TableCell>
@@ -175,6 +176,7 @@ export function DevicesPage() {
             <TableBody>
               {visibleDevices.map(device => (
                 <TableRow key={device.id} hover selected={device.id === selectedDeviceId} onClick={() => setSelectedDeviceId(device.id)} sx={{ cursor: 'pointer' }}>
+                  <TableCell sx={{ fontFamily: 'monospace' }}>{device.id}</TableCell>
                   <TableCell>{modelsMap[device.modelId] || '—'}</TableCell>
                   <TableCell sx={{ fontFamily: 'monospace' }}>{device.serialNumber}</TableCell>
                   <TableCell>{device.customName ?? '—'}</TableCell>
