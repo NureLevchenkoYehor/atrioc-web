@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet'
-import { Box, Button, TextField, Typography, Paper, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, CircularProgress, Stack, Chip } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import { getDevices, deleteDevice, type DeviceResponseDto, type GetDevicesQuery } from '../api/devices'
 import { getDeviceModels } from '../api/deviceModels'
 import { useListQueryState } from '../application/list/useListQueryState'
@@ -38,6 +38,8 @@ export function DevicesPage() {
   const [serialInput, setSerialInput] = useState('')
   const [nameInput, setNameInput] = useState('')
   const [modal, setModal] = useState<ModalState>({ mode: 'closed' })
+  const [deleteTarget, setDeleteTarget] = useState<DeviceResponseDto | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null)
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
   const mapSectionRef = useRef<HTMLDivElement | null>(null)
@@ -73,6 +75,7 @@ export function DevicesPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteDevice(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['devices'] }),
+    onError: () => setDeleteError('Failed to delete device. Please try again.'),
   })
 
   function updateFilter(updates: Partial<GetDevicesQuery>) {
@@ -100,6 +103,21 @@ export function DevicesPage() {
     mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  function handleDelete(device: DeviceResponseDto) {
+    setDeleteError(null)
+    setDeleteTarget(device)
+  }
+
+  function handleDeleteConfirm() {
+    if (!deleteTarget) return
+    deleteMutation.mutate(deleteTarget.id)
+    setDeleteTarget(null)
+  }
+
+  function getDeviceLabel(device: DeviceResponseDto) {
+    return device.customName?.trim() || device.serialNumber
+  }
+
   const visibleDevices = data?.data ?? []
   const defaultMapCenter: [number, number] = [49.4444, 32.0598]
 
@@ -111,6 +129,11 @@ export function DevicesPage() {
   return (
     <Box sx={{ p: 3 }}>
       <Typography variant="h4" gutterBottom>Devices</Typography>
+      {deleteError && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setDeleteError(null)}>
+          {deleteError}
+        </Alert>
+      )}
       <Box sx={{ p: 2, mb: 3, bgcolor: 'white', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
         <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap sx={{ alignItems: 'center' }}>
           <TextField size="small" label="Serial number" value={serialInput} onChange={(e) => { setSerialInput(e.target.value); resetToFirstPage() }} sx={{ minWidth: 220, flexGrow: 1 }} />
@@ -162,7 +185,7 @@ export function DevicesPage() {
                     <Stack direction="row" spacing={1}>
                       <Button size="small" variant="outlined" disabled={!device.location} onClick={() => handleFocusDevice(device)}>Focus</Button>
                       <Button size="small" variant="outlined" onClick={() => setModal({ mode: 'edit', device })}>Edit</Button>
-                      <Button size="small" variant="outlined" color="error" onClick={() => { if (confirm('Archive this device?')) deleteMutation.mutate(device.id) }}>Delete</Button>
+                      <Button size="small" variant="outlined" color="error" onClick={() => handleDelete(device)} disabled={deleteMutation.isPending}>Delete</Button>
                     </Stack>
                   </TableCell>
                 </TableRow>
@@ -226,6 +249,26 @@ export function DevicesPage() {
       {modal.mode !== 'closed' && (
         <DeviceModal mode={modal.mode} device={modal.mode === 'edit' ? modal.device : undefined} onClose={() => setModal({ mode: 'closed' })} />
       )}
+
+      <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Delete device</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <Alert severity="warning">
+              This will permanently delete {deleteTarget ? getDeviceLabel(deleteTarget) : 'the selected device'}. This action cannot be undone.
+            </Alert>
+            <Typography>
+              Are you sure you want to continue?
+            </Typography>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteTarget(null)} disabled={deleteMutation.isPending}>Cancel</Button>
+          <Button color="error" variant="contained" onClick={handleDeleteConfirm} disabled={deleteMutation.isPending}>
+            {deleteMutation.isPending ? 'Deleting...' : 'Delete device'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }
