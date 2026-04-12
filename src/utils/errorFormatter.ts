@@ -12,14 +12,14 @@ function normalizePathSegments(path?: unknown): string[] {
   if (Array.isArray(path)) {
     return path
       .filter((segment): segment is string => typeof segment === 'string')
-      .flatMap(segment => segment.split(/[.\[\]]+/g))
+      .flatMap(segment => segment.split(/\.|\[|\]/g))
       .map(segment => segment.trim())
       .filter(Boolean)
   }
 
   if (typeof path === 'string') {
     return path
-      .split(/[.\[\]]+/g)
+      .split(/\.|\[|\]/g)
       .map(segment => segment.trim())
       .filter(Boolean)
   }

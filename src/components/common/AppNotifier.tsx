@@ -1,21 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Alert, Snackbar } from '@mui/material'
 import type { AppError } from '../../application/errors/errorMapper'
+import { APP_ERROR_EVENT, type AppErrorEventPayload } from './appErrorNotifier'
 
 type AppNotification = {
   id: number
   message: string
   severity: 'error' | 'warning' | 'info' | 'success'
-}
-
-type AppErrorEventPayload = {
-  error: AppError
-}
-
-const APP_ERROR_EVENT = 'atrioc:app-error'
-
-export function notifyAppError(error: AppError) {
-  window.dispatchEvent(new CustomEvent<AppErrorEventPayload>(APP_ERROR_EVENT, { detail: { error } }))
 }
 
 function toSeverity(error: AppError): AppNotification['severity'] {

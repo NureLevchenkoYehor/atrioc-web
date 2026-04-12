@@ -1,21 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { api, UNAUTHORIZED_EVENT } from '../api/client'
 import { login as loginRequest } from '../api/auth'
+import { UNAUTHORIZED_EVENT, getToken, setToken } from '../application/auth/sessionStore'
 import { AuthContext, type AuthContextValue } from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
-  const [token, setToken] = useState<string | null>(() => api.getToken())
-
-  useEffect(() => {
-    api.setToken(token)
-  }, [token])
+  const [token, setTokenState] = useState<string | null>(() => getToken())
 
   useEffect(() => {
     const handleUnauthorized = () => {
       queryClient.clear()
-      setToken(null)
+      setTokenState(null)
     }
     window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
     return () => {
@@ -30,10 +26,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await loginRequest({ login, password })
       queryClient.clear()
       setToken(result.accessToken)
+      setTokenState(result.accessToken)
     },
     logout: () => {
       queryClient.clear()
       setToken(null)
+      setTokenState(null)
     },
   }), [queryClient, token])
 

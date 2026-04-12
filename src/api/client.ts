@@ -1,22 +1,8 @@
 import { ApiError, type ApiErrorBody, type ApiErrorCategory } from './common'
 import { REQUEST_TIMEOUT_MS } from '../config/appConfig'
+import { clearToken, getToken, notifyUnauthorized, setToken, UNAUTHORIZED_EVENT } from '../application/auth/sessionStore'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
-const TOKEN_STORAGE_KEY = 'atrioc.accessToken'
-
-export const UNAUTHORIZED_EVENT = 'atrioc:unauthorized'
-
-function getToken() {
-  return localStorage.getItem(TOKEN_STORAGE_KEY)
-}
-
-function setToken(token: string | null) {
-  if (!token) {
-    localStorage.removeItem(TOKEN_STORAGE_KEY)
-    return
-  }
-  localStorage.setItem(TOKEN_STORAGE_KEY, token)
-}
 
 function getHeaderValue(headers: Headers, names: string[]): string | undefined {
   for (const name of names) {
@@ -144,8 +130,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     }
 
     if (response.status === 401 || response.status === 403) {
-      setToken(null)
-      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+      clearToken()
+      notifyUnauthorized()
     }
 
     throw new ApiError(response.status, normalizeErrorBody(response.status, rawBody, response.headers))
@@ -174,4 +160,5 @@ export const api = {
   delete: <T>(path: string, options?: RequestInit) => request<T>(path, { ...options, method: 'DELETE' }),
   setToken,
   getToken,
+  UNAUTHORIZED_EVENT,
 }
