@@ -4,6 +4,8 @@ import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaf
 import { Box, Button, TextField, Typography, Paper, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, CircularProgress, Stack, Chip } from '@mui/material'
 import { getDevices, deleteDevice, type DeviceResponseDto, type GetDevicesQuery } from '../api/devices'
 import { getDeviceModels } from '../api/deviceModels'
+import { useListQueryState } from '../application/list/useListQueryState'
+import { PaginationBar } from '../components/common/PaginationBar'
 import { DeviceModal } from '../components/DeviceModal'
 import { DEVICE_STATUS_LABELS, type DeviceStatus } from '../domain/device/status'
 import 'leaflet/dist/leaflet.css'
@@ -39,7 +41,12 @@ export function DevicesPage() {
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
   const mapSectionRef = useRef<HTMLDivElement | null>(null)
 
-  const [query, setQuery] = useState<GetDevicesQuery>({ take: 10, skip: 0, sortBy: 'modelName', sortOrder: 'asc' })
+  const { query, setQuery, currentPage, getTotalPages, resetToFirstPage, goToNextPage, goToPrevPage } = useListQueryState<GetDevicesQuery>({
+    take: 10,
+    skip: 0,
+    sortBy: 'modelName',
+    sortOrder: 'asc',
+  })
 
   const { data: modelsData } = useQuery({
     queryKey: ['deviceModels', { take: 100 }],
@@ -80,8 +87,6 @@ export function DevicesPage() {
     }))
   }
 
-  function handleNextPage() { setQuery(prev => ({ ...prev, skip: (prev.skip ?? 0) + (prev.take ?? 10) })) }
-  function handlePrevPage() { setQuery(prev => ({ ...prev, skip: Math.max(0, (prev.skip ?? 0) - (prev.take ?? 10)) })) }
   function handleFocusDevice(device: DeviceResponseDto) {
     const coordinates = device.location?.coordinates
     if (!coordinates) return
@@ -97,8 +102,7 @@ export function DevicesPage() {
   const visibleDevices = data?.data ?? []
   const defaultMapCenter: [number, number] = [49.4444, 32.0598]
 
-  const totalPages = Math.ceil((data?.meta.total ?? 0) / (query.take ?? 10)) || 1
-  const currentPage = Math.floor((query.skip ?? 0) / (query.take ?? 10)) + 1
+  const totalPages = getTotalPages(data?.meta.total ?? 0)
 
   if (isLoading) return <Box sx={{ p: 4 }}><CircularProgress /></Box>
   if (isError) return <Box sx={{ p: 4, color: 'error.main' }}>Failed to load devices</Box>
@@ -108,8 +112,8 @@ export function DevicesPage() {
       <Typography variant="h4" gutterBottom>Devices</Typography>
       <Box sx={{ p: 2, mb: 3, bgcolor: 'white', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
         <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap sx={{ alignItems: 'center' }}>
-          <TextField size="small" label="Serial number" value={serialInput} onChange={(e) => { setSerialInput(e.target.value); setQuery(prev => ({ ...prev, skip: 0 })) }} sx={{ minWidth: 220, flexGrow: 1 }} />
-          <TextField size="small" label="Name" value={nameInput} onChange={(e) => { setNameInput(e.target.value); setQuery(prev => ({ ...prev, skip: 0 })) }} sx={{ minWidth: 220, flexGrow: 1 }} />
+          <TextField size="small" label="Serial number" value={serialInput} onChange={(e) => { setSerialInput(e.target.value); resetToFirstPage() }} sx={{ minWidth: 220, flexGrow: 1 }} />
+          <TextField size="small" label="Name" value={nameInput} onChange={(e) => { setNameInput(e.target.value); resetToFirstPage() }} sx={{ minWidth: 220, flexGrow: 1 }} />
           <TextField select size="small" label="Model" value={query.modelId ?? ''} onChange={e => updateFilter({ modelId: e.target.value || undefined })} sx={{ minWidth: 150 }}>
             <MenuItem value="">All models</MenuItem>
             {modelsData?.data.map(model => <MenuItem key={model.id} value={model.id}>{model.name}</MenuItem>)}
@@ -168,11 +172,13 @@ export function DevicesPage() {
       )}
 
       {(data?.meta.total ?? 0) > 0 && (
-        <Stack direction="row" spacing={2} sx={{ mt: 3, alignItems: 'center' }}>
-          <Button variant="text" onClick={handlePrevPage} disabled={currentPage === 1}>← Back</Button>
-          <Typography variant="body2">Page {currentPage} of {totalPages} (Total: {data?.meta.total})</Typography>
-          <Button variant="text" onClick={handleNextPage} disabled={currentPage >= totalPages}>Next →</Button>
-        </Stack>
+        <PaginationBar
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={data?.meta.total ?? 0}
+          onPrev={goToPrevPage}
+          onNext={() => goToNextPage(data?.meta.total ?? 0)}
+        />
       )}
 
       <Paper ref={mapSectionRef} variant="outlined" sx={{ mt: 3, overflow: 'hidden' }}>

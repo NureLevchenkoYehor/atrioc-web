@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useDebounce } from 'use-debounce'
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import { getDeviceModels, deleteDeviceModel, getDeviceModelDeviceCount, type DeviceModel, type GetDeviceModelsQuery } from '../api/deviceModels'
+import { useListQueryState } from '../application/list/useListQueryState'
+import { PaginationBar } from '../components/common/PaginationBar'
 import { DeviceModelModal } from '../components/DeviceModelModal'
 
 type ModalState =
@@ -18,7 +20,12 @@ export function DeviceModelsPage() {
   const [deleteTarget, setDeleteTarget] = useState<{ modelId: string; deviceCount: number } | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  const [query, setQuery] = useState<GetDeviceModelsQuery>({ take: 10, skip: 0, sortBy: 'name', sortOrder: 'asc' })
+  const { query, setQuery, currentPage, getTotalPages, resetToFirstPage, goToNextPage, goToPrevPage } = useListQueryState<GetDeviceModelsQuery>({
+    take: 10,
+    skip: 0,
+    sortBy: 'name',
+    sortOrder: 'asc',
+  })
 
   const { data, isLoading, isError, isFetching } = useQuery({
     queryKey: ['deviceModels', { ...query, search: debouncedSearch }],
@@ -34,15 +41,14 @@ export function DeviceModelsPage() {
 
   function handleSearch(e: React.ChangeEvent<HTMLInputElement>) {
     setSearchInput(e.target.value)
-    setQuery(prev => ({ ...prev, skip: 0 }))
+    resetToFirstPage()
   }
 
   function handleSort() {
     setQuery(prev => ({ ...prev, sortBy: 'name', sortOrder: prev.sortOrder === 'asc' ? 'desc' : 'asc', skip: 0 }))
   }
 
-  function handleNextPage() { setQuery(prev => ({ ...prev, skip: (prev.skip ?? 0) + (prev.take ?? 10) })) }
-  function handlePrevPage() { setQuery(prev => ({ ...prev, skip: Math.max(0, (prev.skip ?? 0) - (prev.take ?? 10)) })) }
+  const totalPages = getTotalPages(data?.meta.total ?? 0)
 
   async function handleDelete(id: string) {
     setDeleteError(null)
@@ -59,9 +65,6 @@ export function DeviceModelsPage() {
     deleteMutation.mutate(deleteTarget.modelId)
     setDeleteTarget(null)
   }
-
-  const currentPage = Math.floor((query.skip ?? 0) / (query.take ?? 10)) + 1
-  const totalPages = Math.ceil((data?.meta.total ?? 0) / (query.take ?? 10)) || 1
 
   if (isLoading) return <Box sx={{ p: 4 }}><CircularProgress /></Box>
   if (isError) return <Box sx={{ p: 4, color: 'error.main' }}>Failed to load device models</Box>
@@ -109,11 +112,13 @@ export function DeviceModelsPage() {
       )}
 
       {(data?.meta.total ?? 0) > 0 && (
-        <Stack direction="row" spacing={2} sx={{ mt: 3, alignItems: 'center' }}>
-          <Button variant="text" onClick={handlePrevPage} disabled={currentPage === 1}>← Back</Button>
-          <Typography variant="body2">Total: {data?.meta.total} - page {currentPage} of {totalPages}</Typography>
-          <Button variant="text" onClick={handleNextPage} disabled={currentPage >= totalPages}>Next →</Button>
-        </Stack>
+        <PaginationBar
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={data?.meta.total ?? 0}
+          onPrev={goToPrevPage}
+          onNext={() => goToNextPage(data?.meta.total ?? 0)}
+        />
       )}
 
       {modal.mode !== 'closed' && (
