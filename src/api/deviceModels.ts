@@ -1,5 +1,6 @@
 import { api } from './client'
 import type { PaginatedResponse } from './common'
+import { buildSearchParams, toQueryString } from './queryParams'
 
 export type DeviceModel = {
   id: string
@@ -27,15 +28,15 @@ export type UpdateDeviceModelBody = {
 }
 
 export function getDeviceModels(query: GetDeviceModelsQuery = {}): Promise<PaginatedResponse<DeviceModel>> {
-  const params = new URLSearchParams()
-  if (query.search) params.set('search', query.search)
-  if (query.sortBy) params.set('sortBy', query.sortBy)
-  if (query.sortOrder) params.set('sortOrder', query.sortOrder)
-  if (query.take !== undefined) params.set('take', String(query.take))
-  if (query.skip !== undefined) params.set('skip', String(query.skip))
+  const params = buildSearchParams([
+    ['search', query.search],
+    ['sortBy', query.sortBy],
+    ['sortOrder', query.sortOrder],
+    ['take', query.take],
+    ['skip', query.skip],
+  ])
 
-  const qs = params.toString()
-  return api.get(`/device-models${qs ? `?${qs}` : ''}`)
+  return api.get(`/device-models${toQueryString(params)}`)
 }
 
 export function createDeviceModel(body: CreateDeviceModelBody): Promise<DeviceModel> {

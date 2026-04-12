@@ -1,5 +1,6 @@
 import { api } from './client'
 import type { PaginatedResponse } from './common'
+import { buildSearchParams, toQueryString } from './queryParams'
 
 export type DeviceStatus = 'in_stock' | 'deployed' | 'fixing' | 'decommissioned'
 
@@ -51,19 +52,19 @@ export type UpdateDeviceBody = {
 }
 
 export function getDevices(query: GetDevicesQuery = {}): Promise<PaginatedResponse<DeviceResponseDto>> {
-  const params = new URLSearchParams()
-  if (query.modelId) params.set('modelId', query.modelId)
-  if (query.status) params.set('status', query.status)
-  if (query.active) params.set('active', query.active)
-  if (query.serial) params.set('serial', query.serial)
-  if (query.name) params.set('name', query.name)
-  if (query.sortBy) params.set('sortBy', query.sortBy)
-  if (query.sortOrder) params.set('sortOrder', query.sortOrder)
-  if (query.take !== undefined) params.set('take', String(query.take))
-  if (query.skip !== undefined) params.set('skip', String(query.skip))
+  const params = buildSearchParams([
+    ['modelId', query.modelId],
+    ['status', query.status],
+    ['active', query.active],
+    ['serial', query.serial],
+    ['name', query.name],
+    ['sortBy', query.sortBy],
+    ['sortOrder', query.sortOrder],
+    ['take', query.take],
+    ['skip', query.skip],
+  ])
 
-  const qs = params.toString()
-  return api.get(`/devices${qs ? `?${qs}` : ''}`)
+  return api.get(`/devices${toQueryString(params)}`)
 }
 
 export function createDevice(body: CreateDeviceBody): Promise<DeviceCreatedResponseDto> {

@@ -1,5 +1,6 @@
 import { api } from './client'
 import type { PaginatedResponse } from './common'
+import { buildSearchParams, toQueryString } from './queryParams'
 
 export type GetAcousticMeasurementsQuery = {
   minLongitude: number
@@ -71,20 +72,20 @@ export type AcousticMeasurementsPaginatedDto = PaginatedResponse<AcousticMeasure
 }
 
 export function getMeasurements(query: GetAcousticMeasurementsQuery): Promise<AcousticMeasurementsPaginatedDto> {
-  const params = new URLSearchParams()
-  params.set('minLongitude', String(query.minLongitude))
-  params.set('maxLongitude', String(query.maxLongitude))
-  params.set('minLatitude', String(query.minLatitude))
-  params.set('maxLatitude', String(query.maxLatitude))
-  if (query.from) params.set('from', query.from)
-  if (query.to) params.set('to', query.to)
-  if (query.sortBy) params.set('sortBy', query.sortBy)
-  if (query.sortOrder) params.set('sortOrder', query.sortOrder)
-  if (query.take !== undefined) params.set('take', String(query.take))
-  if (query.skip !== undefined) params.set('skip', String(query.skip))
+  const params = buildSearchParams([
+    ['minLongitude', query.minLongitude],
+    ['maxLongitude', query.maxLongitude],
+    ['minLatitude', query.minLatitude],
+    ['maxLatitude', query.maxLatitude],
+    ['from', query.from],
+    ['to', query.to],
+    ['sortBy', query.sortBy],
+    ['sortOrder', query.sortOrder],
+    ['take', query.take],
+    ['skip', query.skip],
+  ])
 
-  const qs = params.toString()
-  return api.get(`/acoustic-measurements${qs ? `?${qs}` : ''}`)
+  return api.get(`/acoustic-measurements${toQueryString(params)}`)
 }
 
 export type GetAcousticMeasurementZonesQuery = {
@@ -98,17 +99,15 @@ export type GetAcousticMeasurementZonesQuery = {
 }
 
 export function getAcousticMeasurementZones(query: GetAcousticMeasurementZonesQuery): Promise<AcousticMeasurementZonesResponse> {
-  const params = new URLSearchParams()
-  params.set('minLng', String(query.minLng))
-  params.set('minLat', String(query.minLat))
-  params.set('maxLng', String(query.maxLng))
-  params.set('maxLat', String(query.maxLat))
-  params.set('from', query.from)
-  params.set('to', query.to)
-  if (query.resolution !== undefined) {
-    params.set('resolution', String(query.resolution))
-  }
+  const params = buildSearchParams([
+    ['minLng', query.minLng],
+    ['minLat', query.minLat],
+    ['maxLng', query.maxLng],
+    ['maxLat', query.maxLat],
+    ['from', query.from],
+    ['to', query.to],
+    ['resolution', query.resolution],
+  ])
 
-  const qs = params.toString()
-  return api.get(`/acoustic-measurements/zones${qs ? `?${qs}` : ''}`)
+  return api.get(`/acoustic-measurements/zones${toQueryString(params)}`)
 }

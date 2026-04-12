@@ -1,5 +1,6 @@
 import { api } from './client'
 import type { PaginatedResponse } from './common'
+import { buildSearchParams, toQueryString } from './queryParams'
 
 export type Profile = {
   id: string
@@ -37,16 +38,16 @@ export type UpdateProfileBody = {
 }
 
 export function getProfiles(query: GetProfilesQuery = {}): Promise<PaginatedResponse<Profile>> {
-  const params = new URLSearchParams()
-  if (query.search) params.set('search', query.search)
-  if (query.login) params.set('login', query.login)
-  if (query.sortBy) params.set('sortBy', query.sortBy)
-  if (query.sortOrder) params.set('sortOrder', query.sortOrder)
-  if (query.take !== undefined) params.set('take', String(query.take))
-  if (query.skip !== undefined) params.set('skip', String(query.skip))
+  const params = buildSearchParams([
+    ['search', query.search],
+    ['login', query.login],
+    ['sortBy', query.sortBy],
+    ['sortOrder', query.sortOrder],
+    ['take', query.take],
+    ['skip', query.skip],
+  ])
 
-  const qs = params.toString()
-  return api.get(`/profiles${qs ? `?${qs}` : ''}`)
+  return api.get(`/profiles${toQueryString(params)}`)
 }
 
 export function getCurrentProfile(): Promise<Profile> {
