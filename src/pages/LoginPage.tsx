@@ -39,8 +39,8 @@ export function LoginPage() {
             <Typography variant="body2" color="text.secondary">Use your JWT-backed admin account to unlock management views.</Typography>
           </Box>
           {error && <Alert severity="error">{error}</Alert>}
-          <TextField label="Login" value={login} onChange={e => setLogin(e.target.value)} autoComplete="username" />
-          <TextField label="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+          <TextField label="Login" value={login} onChange={e => setLogin(e.target.value)} autoComplete="username" required={true} />
+          <TextField label="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required={true} />
           <Button type="submit" variant="contained" disabled={isSubmitting}>{isSubmitting ? 'Signing in...' : 'Sign in'}</Button>
         </Stack>
       </Paper>
