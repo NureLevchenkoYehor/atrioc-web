@@ -6,6 +6,8 @@ import { useAuth } from '../auth/useAuth'
 import { extractFieldErrors, formatErrorMessage, type FieldErrorMap } from '../utils/errorFormatter'
 import { invalidateProfilesListAndMe } from '../application/cachePolicy'
 import { profileKeys } from '../application/queryKeys'
+import { normalizeOptionalTrimmedFields } from '../application/forms/normalizeForm'
+import { hasRenderableFieldErrors, useFormErrors } from '../application/forms/useFormErrors'
 
 const profileFieldNames = ['name', 'surname', 'email', 'phone']
 
@@ -50,6 +52,7 @@ export function MyProfilePage() {
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({})
+  const { resetFieldErrors, replaceFieldErrors, clearFieldErrorByName } = useFormErrors(setFieldErrors)
 
   const profileQuery = useQuery({
     queryKey: profileKeys.me(),
@@ -71,9 +74,9 @@ export function MyProfilePage() {
     },
     onError: mutationError => {
       const errors = extractFieldErrors(mutationError, profileFieldNames)
-      const hasRenderableFieldErrors = profileFieldNames.some(field => !!errors[field])
-      setFieldErrors(errors)
-      setError(hasRenderableFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to update profile'))
+      const hasFieldErrors = hasRenderableFieldErrors(errors, profileFieldNames)
+      replaceFieldErrors(errors)
+      setError(hasFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to update profile'))
     },
   })
 
@@ -110,11 +113,7 @@ export function MyProfilePage() {
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = e.target
     if (fieldErrors[name]) {
-      setFieldErrors(prev => {
-        const next = { ...prev }
-        delete next[name]
-        return next
-      })
+      clearFieldErrorByName(name)
     }
     setError(null)
     setSuccessMessage(null)
@@ -124,7 +123,7 @@ export function MyProfilePage() {
   function handleOpenEdit() {
     setError(null)
     setSuccessMessage(null)
-    setFieldErrors({})
+    resetFieldErrors()
     setForm(toFormState(sourceProfile))
     setIsEditOpen(true)
   }
@@ -132,19 +131,14 @@ export function MyProfilePage() {
   function handleSubmit() {
     setError(null)
     setSuccessMessage(null)
-    setFieldErrors({})
+    resetFieldErrors()
 
-    const trimmedName = currentForm.name.trim()
-    const trimmedSurname = currentForm.surname.trim()
-    const trimmedEmail = currentForm.email.trim()
-    const trimmedPhone = currentForm.phone.trim()
-
-    updateMutation.mutate({
-      name: trimmedName || undefined,
-      surname: trimmedSurname || undefined,
-      email: trimmedEmail || undefined,
-      phone: trimmedPhone || undefined,
-    })
+    updateMutation.mutate(normalizeOptionalTrimmedFields({
+      name: currentForm.name,
+      surname: currentForm.surname,
+      email: currentForm.email,
+      phone: currentForm.phone,
+    }))
   }
 
   function handleDelete() {

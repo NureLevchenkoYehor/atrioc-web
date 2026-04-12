@@ -5,6 +5,9 @@ import { createDevice, updateDevice, rotateDeviceKey, type DeviceResponseDto, ty
 import { getDeviceModels } from '../api/deviceModels'
 import { extractFieldErrors, formatErrorMessage, type FieldErrorMap } from '../utils/errorFormatter'
 import { DEVICE_STATUS_OPTIONS, type DeviceStatus } from '../domain/device/status'
+import { toOptionalTrimmed, trimValue } from '../application/forms/normalizeForm'
+import { hasRenderableFieldErrors, useFormErrors } from '../application/forms/useFormErrors'
+import { validateRequiredFields } from '../application/forms/validators'
 
 type Props = {
   mode: 'create' | 'edit'
@@ -24,6 +27,7 @@ export function DeviceModal({ mode, device, onClose }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({})
   const [apiKeyToShow, setApiKeyToShow] = useState<string | null>(null)
+  const { resetFieldErrors, replaceFieldErrors, clearFieldErrorByName } = useFormErrors(setFieldErrors)
 
   const { data: modelsData, isLoading: modelsLoading } = useQuery({
     queryKey: ['deviceModels', { take: 100 }],
@@ -39,9 +43,9 @@ export function DeviceModal({ mode, device, onClose }: Props) {
     },
     onError: (mutationError) => {
       const errors = extractFieldErrors(mutationError, deviceFieldNames)
-      const hasRenderableFieldErrors = deviceFieldNames.some(field => !!errors[field])
-      setFieldErrors(errors)
-      setError(hasRenderableFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to create device.'))
+      const hasFieldErrors = hasRenderableFieldErrors(errors, deviceFieldNames)
+      replaceFieldErrors(errors)
+      setError(hasFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to create device.'))
     },
   })
 
@@ -53,9 +57,9 @@ export function DeviceModal({ mode, device, onClose }: Props) {
     },
     onError: (mutationError) => {
       const errors = extractFieldErrors(mutationError, deviceFieldNames)
-      const hasRenderableFieldErrors = deviceFieldNames.some(field => !!errors[field])
-      setFieldErrors(errors)
-      setError(hasRenderableFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to update device.'))
+      const hasFieldErrors = hasRenderableFieldErrors(errors, deviceFieldNames)
+      replaceFieldErrors(errors)
+      setError(hasFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to update device.'))
     },
   })
 
@@ -69,42 +73,37 @@ export function DeviceModal({ mode, device, onClose }: Props) {
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     if (fieldErrors[e.target.name]) {
-      setFieldErrors(prev => {
-        const next = { ...prev }
-        delete next[e.target.name]
-        return next
-      })
+      clearFieldErrorByName(e.target.name)
     }
     setForm(prev => ({ ...prev, [e.target.name]: e.target.value }))
   }
 
   function handleSubmit() {
     setError(null)
-    setFieldErrors({})
+    resetFieldErrors()
     if (mode === 'create') {
-      if (!form.modelId || !form.serialNumber) {
-        const nextErrors: FieldErrorMap = {}
-        if (!form.modelId) {
-          nextErrors.modelId = 'Select a model'
-        }
-        if (!form.serialNumber) {
-          nextErrors.serialNumber = 'Serial number is required'
-        }
-        setFieldErrors(nextErrors)
+      const requiredErrors = validateRequiredFields([
+        { field: 'modelId', value: form.modelId, message: 'Select a model' },
+        { field: 'serialNumber', value: form.serialNumber, message: 'Serial number is required' },
+      ])
+
+      if (Object.keys(requiredErrors).length > 0) {
+        replaceFieldErrors(requiredErrors)
         setError('Fill in required fields')
         return
       }
+
       createMutation.mutate({
         modelId: form.modelId,
-        serialNumber: form.serialNumber.trim(),
-        customName: form.customName.trim() || undefined,
+        serialNumber: trimValue(form.serialNumber),
+        customName: toOptionalTrimmed(form.customName),
       })
       return
     }
 
     updateMutation.mutate({
       status: form.status,
-      customName: form.customName.trim() || undefined,
+      customName: toOptionalTrimmed(form.customName),
     })
   }
 

@@ -3,6 +3,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Box } from '@mui/material'
 import { createDeviceModel, updateDeviceModel, type DeviceModel, type CreateDeviceModelBody, type UpdateDeviceModelBody } from '../api/deviceModels'
 import { extractFieldErrors, formatErrorMessage, type FieldErrorMap } from '../utils/errorFormatter'
+import { trimValue } from '../application/forms/normalizeForm'
+import { useFormErrors, hasRenderableFieldErrors } from '../application/forms/useFormErrors'
+import { validateRequiredFields } from '../application/forms/validators'
 
 type Props = {
   mode: 'create' | 'edit'
@@ -16,6 +19,7 @@ export function DeviceModelModal({ mode, deviceModel, onClose }: Props) {
   const [name, setName] = useState(deviceModel?.name ?? '')
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({})
+  const { resetFieldErrors, replaceFieldErrors, clearFieldErrorByName } = useFormErrors(setFieldErrors)
 
   const createMutation = useMutation({
     mutationFn: (body: CreateDeviceModelBody) => createDeviceModel(body),
@@ -25,9 +29,9 @@ export function DeviceModelModal({ mode, deviceModel, onClose }: Props) {
     },
     onError: (mutationError) => {
       const errors = extractFieldErrors(mutationError, deviceModelFieldNames)
-      const hasRenderableFieldErrors = deviceModelFieldNames.some(field => !!errors[field])
-      setFieldErrors(errors)
-      setError(hasRenderableFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to create model.'))
+      const hasFieldErrors = hasRenderableFieldErrors(errors, deviceModelFieldNames)
+      replaceFieldErrors(errors)
+      setError(hasFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to create model.'))
     },
   })
 
@@ -39,22 +43,26 @@ export function DeviceModelModal({ mode, deviceModel, onClose }: Props) {
     },
     onError: (mutationError) => {
       const errors = extractFieldErrors(mutationError, deviceModelFieldNames)
-      const hasRenderableFieldErrors = deviceModelFieldNames.some(field => !!errors[field])
-      setFieldErrors(errors)
-      setError(hasRenderableFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to update model.'))
+      const hasFieldErrors = hasRenderableFieldErrors(errors, deviceModelFieldNames)
+      replaceFieldErrors(errors)
+      setError(hasFieldErrors ? null : formatErrorMessage(mutationError, 'Failed to update model.'))
     },
   })
 
   function handleSubmit() {
     setError(null)
-    setFieldErrors({})
-    const trimmedName = name.trim()
+    resetFieldErrors()
+    const requiredErrors = validateRequiredFields([
+      { field: 'name', value: name, message: 'Name is required', trim: true },
+    ])
 
-    if (!trimmedName) {
-      setFieldErrors({ name: 'Name is required' })
+    if (requiredErrors.name) {
+      replaceFieldErrors(requiredErrors)
       setError('Fill in required fields')
       return
     }
+
+    const trimmedName = trimValue(name)
 
     if (trimmedName.length > 100) {
       setFieldErrors({ name: 'Name cannot exceed 100 characters' })
@@ -87,7 +95,7 @@ export function DeviceModelModal({ mode, deviceModel, onClose }: Props) {
             value={name}
             onChange={e => {
               if (fieldErrors.name) {
-                setFieldErrors({})
+                clearFieldErrorByName('name')
               }
               setName(e.target.value)
             }}
